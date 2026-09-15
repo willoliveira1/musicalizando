@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A agrega-musicas application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/agrega-musicas.exe %u
+Terminal=false
+Type=Application
+Icon=agrega-musicas.exe
+Categories=Utility;
+StartupWMClass=agrega-musicas.exe
+
+ 
