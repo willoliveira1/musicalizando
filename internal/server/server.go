@@ -10,7 +10,9 @@ import (
 	"agrega-musicas/internal/api"
 	"agrega-musicas/internal/backup"
 	"agrega-musicas/internal/desktop"
+	"agrega-musicas/internal/linkinfo"
 	"agrega-musicas/internal/settings"
+	"agrega-musicas/internal/songs"
 )
 
 // Deps são as dependências externas da API: o main.go passa as reais, o
@@ -31,8 +33,10 @@ func New(d Deps) (*Server, error) {
 	backupSvc := backup.NewService(d.DB, st, d.DataDir)
 	backupHandler := backup.NewHandler(backupSvc, d.Desktop)
 	desktopHandler := desktop.NewHandler(d.Desktop)
+	songsHandler := songs.NewHandler(songs.NewService(songs.NewRepository(d.DB)))
+	linkInfoHandler := linkinfo.NewHandler(linkinfo.NewService())
 
-	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler)
+	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }

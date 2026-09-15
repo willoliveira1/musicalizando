@@ -1,0 +1,93 @@
+package songs
+
+import (
+	"net/http"
+
+	"agrega-musicas/internal/api"
+)
+
+type Handler struct{ svc *Service }
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/songs", h.list)
+	mux.HandleFunc("POST /api/songs", h.create)
+	mux.HandleFunc("GET /api/songs/{id}", h.get)
+	mux.HandleFunc("PUT /api/songs/{id}", h.update)
+	mux.HandleFunc("DELETE /api/songs/{id}", h.delete)
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	f := Filter{
+		Q:      r.URL.Query().Get("q"),
+		Status: r.URL.Query().Get("status"),
+		Sort:   r.URL.Query().Get("sort"),
+	}
+	items, err := h.svc.List(r.Context(), f)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	var in Input
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	song, err := h.svc.Create(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusCreated, song)
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	song, err := h.svc.Get(r.Context(), id)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in Input
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	song, err := h.svc.Update(r.Context(), id, in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	if err := h.svc.Delete(r.Context(), id); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteNoContent(w)
+}

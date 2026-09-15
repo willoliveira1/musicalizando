@@ -1,0 +1,91 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./client";
+
+export type SongStatus = "want_to_learn" | "learning" | "learned";
+export type Provider = "cifraclub" | "songsterr" | "ultimateguitar" | "youtube" | "other";
+
+export type SongLink = {
+  id: number;
+  url: string;
+  provider: Provider;
+};
+
+export type Song = {
+  id: number;
+  title: string;
+  artist: string;
+  status: SongStatus;
+  notes: string;
+  links: SongLink[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SongInput = {
+  title: string;
+  artist: string;
+  status: SongStatus | "";
+  notes: string;
+  links: { url: string }[];
+};
+
+export type SongFilters = {
+  q: string;
+  status: SongStatus | "";
+  sort: "artist" | "title" | "recent";
+};
+
+function toQuery(filters: SongFilters): string {
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.sort) params.set("sort", filters.sort);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function useSongs(filters: SongFilters) {
+  return useQuery({
+    queryKey: ["songs", filters],
+    queryFn: () => api.get<{ items: Song[] }>(`/songs${toQuery(filters)}`),
+  });
+}
+
+function useInvalidateSongs() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ["songs"] });
+}
+
+export function useCreateSong() {
+  const invalidate = useInvalidateSongs();
+  return useMutation({
+    mutationFn: (input: SongInput) => api.post<Song>("/songs", input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateSong() {
+  const invalidate = useInvalidateSongs();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: SongInput }) => api.put<Song>(`/songs/${id}`, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteSong() {
+  const invalidate = useInvalidateSongs();
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/songs/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+export type LinkInfo = {
+  provider: Provider;
+  title: string;
+  artist: string;
+};
+
+export function fetchLinkInfo(url: string) {
+  return api.get<LinkInfo>(`/link-info?url=${encodeURIComponent(url)}`);
+}

@@ -1,0 +1,180 @@
+package linkinfo
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"testing"
+	"time"
+)
+
+func TestSlugToTitle(t *testing.T) {
+	cases := map[string]string{
+		"legiao-urbana": "Legiao Urbana",
+		"wonderwall":    "Wonderwall",
+		"anna-julia":    "Anna Julia",
+	}
+	for slug, want := range cases {
+		if got := slugToTitle(slug); got != want {
+			t.Errorf("slugToTitle(%q) = %q, want %q", slug, got, want)
+		}
+	}
+}
+
+func TestUltimateGuitar(t *testing.T) {
+	cases := []struct {
+		rawURL     string
+		wantArtist string
+		wantTitle  string
+	}{
+		{
+			"https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144",
+			"Oasis", "Wonderwall",
+		},
+		{
+			"https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-guitar-pro-225034",
+			"Oasis", "Wonderwall",
+		},
+		{
+			"https://tabs.ultimate-guitar.com/tab/legiao-urbana/tempo-perdido-tabs-12345",
+			"Legiao Urbana", "Tempo Perdido",
+		},
+	}
+
+	for _, c := range cases {
+		u, err := url.Parse(c.rawURL)
+		if err != nil {
+			t.Fatalf("url.Parse: %v", err)
+		}
+		info := ultimateGuitar(u, Info{Provider: "ultimateguitar"})
+		if info.Artist != c.wantArtist || info.Title != c.wantTitle {
+			t.Errorf("ultimateGuitar(%q) = {%q, %q}, want {%q, %q}",
+				c.rawURL, info.Artist, info.Title, c.wantArtist, c.wantTitle)
+		}
+	}
+}
+
+func TestParseCifraClubTitleFixture(t *testing.T) {
+	body, err := os.ReadFile("testdata/cifraclub.html")
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	m := titleTagRe.FindSubmatch(body)
+	if m == nil {
+		t.Fatalf("tag <title> não encontrada na fixture")
+	}
+	title, artist, ok := parseCifraClubTitle(string(m[1]))
+	if !ok {
+		t.Fatalf("parseCifraClubTitle não reconheceu o título da fixture")
+	}
+	if title != "Wonderwall" || artist != "Oasis" {
+		t.Fatalf("got title=%q artist=%q, want title=Wonderwall artist=Oasis", title, artist)
+	}
+}
+
+func TestParseSongsterrTitleFixture(t *testing.T) {
+	body, err := os.ReadFile("testdata/songsterr.html")
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	m := titleTagRe.FindSubmatch(body)
+	if m == nil {
+		t.Fatalf("tag <title> não encontrada na fixture")
+	}
+	title, artist, ok := parseSongsterrTitle(string(m[1]))
+	if !ok {
+		t.Fatalf("parseSongsterrTitle não reconheceu o título da fixture")
+	}
+	if title != "Wonderwall" || artist != "Oasis" {
+		t.Fatalf("got title=%q artist=%q, want title=Wonderwall artist=Oasis", title, artist)
+	}
+}
+
+func TestFetchInfoInvalidURL(t *testing.T) {
+	svc := NewService()
+	_, err := svc.FetchInfo(context.Background(), "ftp://x")
+	if err == nil {
+		t.Fatalf("esperava erro para URL inválida")
+	}
+}
+
+func TestFetchInfoCifraClubUsesFixtureServer(t *testing.T) {
+	body, err := os.ReadFile("testdata/cifraclub.html")
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(body)
+	}))
+	defer server.Close()
+
+	svc := &Service{client: server.Client()}
+	info, err := svc.FetchInfo(context.Background(), server.URL+"/oasis/wonderwall/")
+	if err != nil {
+		t.Fatalf("FetchInfo: %v", err)
+	}
+	if info.Provider != "other" {
+		t.Fatalf("provider = %q, want other (host não é cifraclub)", info.Provider)
+	}
+
+	// Testa diretamente o parser da página servida pelo fixture server via cifraClub().
+	u, _ := url.Parse(server.URL + "/oasis/wonderwall/")
+	got := svc.cifraClub(context.Background(), u, Info{Provider: "cifraclub"})
+	if got.Title != "Wonderwall" || got.Artist != "Oasis" {
+		t.Fatalf("cifraClub() = %+v, want title=Wonderwall artist=Oasis", got)
+	}
+}
+
+func TestFetchInfoYouTube(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("url") == "" {
+			t.Errorf("esperava o parâmetro url na requisição oEmbed")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"title":       "Oasis - Wonderwall (Official Video)",
+			"author_name": "Oasis",
+		})
+	}))
+	defer server.Close()
+
+	svc := &Service{client: server.Client(), youtubeOEmbedURL: server.URL}
+	info, err := svc.FetchInfo(context.Background(), "https://www.youtube.com/watch?v=6hzrDeceEKc")
+	if err != nil {
+		t.Fatalf("FetchInfo: %v", err)
+	}
+	if info.Provider != "youtube" {
+		t.Fatalf("provider = %q, want youtube", info.Provider)
+	}
+	if info.Title != "Oasis - Wonderwall (Official Video)" {
+		t.Fatalf("title = %q", info.Title)
+	}
+	if info.Artist != "" {
+		t.Fatalf("artist = %q, want vazio", info.Artist)
+	}
+}
+
+func TestFetchInfoTimeoutFallsBackToSlug(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.Write([]byte("<html><title>não deveria chegar aqui</title></html>"))
+	}))
+	defer server.Close()
+
+	svc := &Service{client: &http.Client{Timeout: 20 * time.Millisecond}}
+	u, _ := url.Parse(server.URL + "/oasis/wonderwall/")
+
+	info, err := svc.FetchInfo(context.Background(), u.String())
+	if err != nil {
+		t.Fatalf("FetchInfo não deveria retornar erro em timeout: %v", err)
+	}
+	_ = info // provider será "other" pois o host de teste não é cifraclub.com.br
+
+	got := svc.cifraClub(context.Background(), u, Info{Provider: "cifraclub"})
+	if got.Title != "Wonderwall" || got.Artist != "Oasis" {
+		t.Fatalf("esperava fallback pro slug: got %+v", got)
+	}
+}
