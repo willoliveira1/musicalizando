@@ -8,6 +8,9 @@ import (
 	"net/http"
 
 	"agrega-musicas/internal/api"
+	"agrega-musicas/internal/backup"
+	"agrega-musicas/internal/desktop"
+	"agrega-musicas/internal/settings"
 )
 
 // Deps são as dependências externas da API: o main.go passa as reais, o
@@ -15,12 +18,21 @@ import (
 type Deps struct {
 	DB      *sql.DB
 	DataDir string
+	Desktop desktop.Desktop
 }
 
 type Server struct {
 	Handler http.Handler
+	Backup  *backup.Service
 }
 
 func New(d Deps) (*Server, error) {
-	return &Server{Handler: api.NewRouter()}, nil
+	st := settings.NewStore(d.DB)
+	backupSvc := backup.NewService(d.DB, st, d.DataDir)
+	backupHandler := backup.NewHandler(backupSvc, d.Desktop)
+	desktopHandler := desktop.NewHandler(d.Desktop)
+
+	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler)
+
+	return &Server{Handler: handler, Backup: backupSvc}, nil
 }

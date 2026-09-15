@@ -14,6 +14,7 @@ import (
 
 	"agrega-musicas/internal/appdir"
 	"agrega-musicas/internal/db"
+	"agrega-musicas/internal/desktop"
 	"agrega-musicas/internal/server"
 )
 
@@ -33,12 +34,17 @@ func (ts *testServer) build() error {
 		return err
 	}
 
+	backupsDir := filepath.Join(dataDir, "backups")
+	if err := os.MkdirAll(backupsDir, 0o755); err != nil {
+		return err
+	}
+
 	sqlDB, err := db.Open(appdir.DBPath(dataDir))
 	if err != nil {
 		return err
 	}
 
-	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir})
+	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: &desktop.Fake{ChosenDir: backupsDir}})
 	if err != nil {
 		sqlDB.Close()
 		return err

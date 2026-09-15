@@ -9,7 +9,7 @@ import (
 // Module é implementado pelos handlers de cada domínio.
 type Module interface{ Register(mux *http.ServeMux) }
 
-func NewRouter(modules ...Module) http.Handler {
+func NewRouter(observer WriteObserver, modules ...Module) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api/health", handleHealth)
@@ -19,6 +19,7 @@ func NewRouter(modules ...Module) http.Handler {
 	mux.HandleFunc("/api/", handleNotFound)
 
 	var handler http.Handler = mux
+	handler = MarkDirtyOnWrite(observer)(handler)
 	handler = RequestLogger(handler)
 	handler = Recoverer(handler)
 	return handler

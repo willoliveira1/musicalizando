@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 )
 
@@ -41,4 +42,27 @@ func RequestLogger(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		slog.Info("api", "method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start))
 	})
+}
+
+// WriteObserver é notificado a cada escrita bem-sucedida pela API, para
+// disparar o backup automático (internal/backup).
+type WriteObserver interface{ MarkDirty() }
+
+// MarkDirtyOnWrite chama observer.MarkDirty() depois de qualquer requisição
+// que não seja GET e tenha respondido com sucesso (status < 400), exceto as
+// dos próprios endpoints de backup e desktop.
+func MarkDirtyOnWrite(observer WriteObserver) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			next.ServeHTTP(rec, r)
+			if r.Method != http.MethodGet && rec.status < 400 && !isBackupOrDesktopPath(r.URL.Path) {
+				observer.MarkDirty()
+			}
+		})
+	}
+}
+
+func isBackupOrDesktopPath(path string) bool {
+	return strings.HasPrefix(path, "/api/backup") || strings.HasPrefix(path, "/api/desktop")
 }

@@ -11,7 +11,7 @@ func TestRouterUnknownRouteReturns404(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/nada", nil)
 	rec := httptest.NewRecorder()
 
-	NewRouter().ServeHTTP(rec, req)
+	NewRouter(&fakeObserver{}).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -38,7 +38,7 @@ func TestRouterRecoversFromPanic(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/panic", nil)
 	rec := httptest.NewRecorder()
 
-	NewRouter(panicModule{}).ServeHTTP(rec, req)
+	NewRouter(&fakeObserver{}, panicModule{}).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
