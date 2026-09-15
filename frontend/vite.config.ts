@@ -3,11 +3,13 @@ import react from "@vitejs/plugin-react";
 import wails from "@wailsio/runtime/plugins/vite";
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: "127.0.0.1",
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
+    // Só nos testes de interface: /api vai para o cmd/testserver.
+    proxy: mode === "e2e" ? { "/api": "http://127.0.0.1:4010" } : undefined,
   },
   plugins: [react(), wails("./bindings")],
-});
+}));

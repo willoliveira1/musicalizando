@@ -1,10 +1,29 @@
 package api
 
-import "net/http"
+import (
+	"net/http"
 
-func NewRouter() http.Handler {
+	"agrega-musicas/internal/apperr"
+)
+
+// Module é implementado pelos handlers de cada domínio.
+type Module interface{ Register(mux *http.ServeMux) }
+
+func NewRouter(modules ...Module) http.Handler {
 	mux := http.NewServeMux()
+
 	mux.HandleFunc("GET /api/health", handleHealth)
-	mux.HandleFunc("POST /api/echo", handleEcho) // temporário: removido na Etapa 2
-	return mux
+	for _, m := range modules {
+		m.Register(mux)
+	}
+	mux.HandleFunc("/api/", handleNotFound)
+
+	var handler http.Handler = mux
+	handler = RequestLogger(handler)
+	handler = Recoverer(handler)
+	return handler
+}
+
+func handleNotFound(w http.ResponseWriter, r *http.Request) {
+	WriteError(w, r, apperr.NotFound("Rota não encontrada"))
 }
