@@ -15,3 +15,7 @@ export function errorMessage(error: unknown): string {
 export function notifyError(error: unknown) {
   notifications.show({ color: "red", message: errorMessage(error) });
 }
+
+export function notifyErrorMessage(message: string) {
+  notifications.show({ color: "red", message });
+}

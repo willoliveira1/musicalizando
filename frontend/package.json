@@ -9,7 +9,8 @@
     "build": "tsc && vite build --mode production",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:app": "playwright test -c playwright.app.config.ts"
   },
   "dependencies": {
     "@mantine/core": "^9.6.1",

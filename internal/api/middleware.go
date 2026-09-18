@@ -50,19 +50,22 @@ type WriteObserver interface{ MarkDirty() }
 
 // MarkDirtyOnWrite chama observer.MarkDirty() depois de qualquer requisição
 // que não seja GET e tenha respondido com sucesso (status < 400), exceto as
-// dos próprios endpoints de backup e desktop.
+// dos endpoints de backup e desktop e o estado da interface (trocar de aba
+// não deve gerar backup).
 func MarkDirtyOnWrite(observer WriteObserver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
-			if r.Method != http.MethodGet && rec.status < 400 && !isBackupOrDesktopPath(r.URL.Path) {
+			if r.Method != http.MethodGet && rec.status < 400 && !skipsDirty(r.URL.Path) {
 				observer.MarkDirty()
 			}
 		})
 	}
 }
 
-func isBackupOrDesktopPath(path string) bool {
-	return strings.HasPrefix(path, "/api/backup") || strings.HasPrefix(path, "/api/desktop")
+func skipsDirty(path string) bool {
+	return strings.HasPrefix(path, "/api/backup") ||
+		strings.HasPrefix(path, "/api/desktop") ||
+		path == "/api/ui-state"
 }

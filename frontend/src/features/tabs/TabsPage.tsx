@@ -1,11 +1,10 @@
 import { EmptyState } from "../../components/EmptyState";
-import { PageHeader } from "../../components/PageHeader";
+import { Page } from "../../components/Page";
 
 export function TabsPage() {
   return (
-    <>
-      <PageHeader title="Tablaturas" />
+    <Page title="Tablaturas" scrollLabel="Tablaturas">
       <EmptyState title="Em construção" />
-    </>
+    </Page>
   );
 }

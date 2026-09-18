@@ -1,11 +1,10 @@
 import { EmptyState } from "../../components/EmptyState";
-import { PageHeader } from "../../components/PageHeader";
+import { Page } from "../../components/Page";
 
 export function ChordsPage() {
   return (
-    <>
-      <PageHeader title="Acordes" />
+    <Page title="Acordes" scrollLabel="Acordes">
       <EmptyState title="Em construção" />
-    </>
+    </Page>
   );
 }

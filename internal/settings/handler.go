@@ -1,0 +1,64 @@
+package settings
+
+import (
+	"net/http"
+
+	"agrega-musicas/internal/api"
+)
+
+type Handler struct{ svc *Service }
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/settings/tabs", h.getTabLimits)
+	mux.HandleFunc("PUT /api/settings/tabs", h.putTabLimits)
+	mux.HandleFunc("GET /api/ui-state", h.getUIState)
+	mux.HandleFunc("PUT /api/ui-state", h.putUIState)
+}
+
+func (h *Handler) getTabLimits(w http.ResponseWriter, r *http.Request) {
+	limits, err := h.svc.TabLimits(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, limits)
+}
+
+func (h *Handler) putTabLimits(w http.ResponseWriter, r *http.Request) {
+	var in TabLimits
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	limits, err := h.svc.SetTabLimits(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, limits)
+}
+
+func (h *Handler) getUIState(w http.ResponseWriter, r *http.Request) {
+	state, err := h.svc.UIState(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, state)
+}
+
+func (h *Handler) putUIState(w http.ResponseWriter, r *http.Request) {
+	var in UIState
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	state, err := h.svc.SetUIState(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, state)
+}

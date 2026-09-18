@@ -253,3 +253,91 @@ func (s *Service) youtube(ctx context.Context, rawURL string, info Info) Info {
 	info.Title = data.Title
 	return info
 }
+
+// appOrigin é a origem de onde o Wails serve as telas do app no Windows
+// (conferida na prova técnica da Etapa 5). O frame-ancestors de um site
+// precisa aceitar essa origem para ele abrir num iframe do app.
+const appOrigin = "http://wails.localhost"
+
+// Embeddable diz se um site aceita ser exibido num iframe do app.
+type Embeddable struct {
+	Embeddable bool   `json:"embeddable"`
+	Checked    bool   `json:"checked"` // false = não deu para conferir
+	Reason     string `json:"reason"`  // "x-frame-options" | "frame-ancestors" | ""
+}
+
+// CheckEmbeddable olha os cabeçalhos da resposta final do site, com as mesmas
+// regras do WebView2. Falha de rede nunca vira erro: devolve embutível sem
+// conferência, e a aba tenta carregar normalmente.
+func (s *Service) CheckEmbeddable(ctx context.Context, rawURL string) (Embeddable, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return Embeddable{}, apperr.BadRequest("URL inválida")
+	}
+
+	unchecked := Embeddable{Embeddable: true}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return unchecked, nil
+	}
+	req.Header.Set("User-Agent", userAgent)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return unchecked, nil
+	}
+	resp.Body.Close()
+
+	return frameRules(resp.Header), nil
+}
+
+func frameRules(h http.Header) Embeddable {
+	if found, allowed := frameAncestors(h.Values("Content-Security-Policy")); found {
+		if allowed {
+			return Embeddable{Embeddable: true, Checked: true}
+		}
+		return Embeddable{Embeddable: false, Checked: true, Reason: "frame-ancestors"}
+	}
+
+	for _, value := range h.Values("X-Frame-Options") {
+		for _, part := range strings.Split(value, ",") {
+			switch strings.ToUpper(strings.TrimSpace(part)) {
+			case "DENY", "SAMEORIGIN":
+				return Embeddable{Embeddable: false, Checked: true, Reason: "x-frame-options"}
+			}
+		}
+	}
+	return Embeddable{Embeddable: true, Checked: true}
+}
+
+// frameAncestors procura a diretiva frame-ancestors em todas as políticas.
+// Cada política vale por si: basta uma recusar para o site ficar bloqueado.
+func frameAncestors(policies []string) (found, allowed bool) {
+	allowed = true
+	for _, header := range policies {
+		for _, policy := range strings.Split(header, ",") {
+			for _, directive := range strings.Split(policy, ";") {
+				fields := strings.Fields(directive)
+				if len(fields) == 0 || !strings.EqualFold(fields[0], "frame-ancestors") {
+					continue
+				}
+				found = true
+				if !allowsAppOrigin(fields[1:]) {
+					allowed = false
+				}
+			}
+		}
+	}
+	return found, allowed
+}
+
+func allowsAppOrigin(sources []string) bool {
+	host := strings.TrimPrefix(appOrigin, "http://")
+	for _, src := range sources {
+		switch strings.ToLower(strings.TrimSuffix(src, "/")) {
+		case "*", "http:", host, appOrigin:
+			return true
+		}
+	}
+	return false
+}

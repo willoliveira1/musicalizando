@@ -1,0 +1,12 @@
+/* A janela nunca rola: cada página decide o que rola (componente Page). */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Notificações abaixo da barra de abas (40px), para não cobrir as abas. */
+.mantine-Notifications-root[data-position="top-right"] {
+  top: 56px;
+}

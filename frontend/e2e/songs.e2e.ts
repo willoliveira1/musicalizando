@@ -112,7 +112,7 @@ test("buscar, filtrar por status e ordenar", async ({ request, page }) => {
   ]);
 });
 
-test("clicar no nome e nos botões de link abre a URL correta", async ({ request, page }) => {
+test("Ultimate Guitar e Songsterr abrem no navegador, sem criar aba", async ({ request, page }) => {
   const res = await request.post(`${TEST_SERVER}/api/songs`, {
     data: {
       title: "Wonderwall",
@@ -120,8 +120,8 @@ test("clicar no nome e nos botões de link abre a URL correta", async ({ request
       status: "learning",
       notes: "",
       links: [
-        { url: "https://www.cifraclub.com.br/oasis/wonderwall/" },
-        { url: "https://www.youtube.com/watch?v=6hzrDeceEKc" },
+        { url: "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144" },
+        { url: "https://www.songsterr.com/a/wsa/oasis-wonderwall-tab-s1" },
       ],
     },
   });
@@ -134,13 +134,15 @@ test("clicar no nome e nos botões de link abre a URL correta", async ({ request
     page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
     row.getByText("Wonderwall").click(),
   ]);
-  expect(openNameReq.postDataJSON()).toEqual({ url: "https://www.cifraclub.com.br/oasis/wonderwall/" });
+  expect(openNameReq.postDataJSON()).toEqual({ url: "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144" });
 
   const [openLinkReq] = await Promise.all([
     page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
-    row.getByRole("button", { name: "YouTube" }).click(),
+    row.getByRole("button", { name: "Songsterr" }).click(),
   ]);
-  expect(openLinkReq.postDataJSON()).toEqual({ url: "https://www.youtube.com/watch?v=6hzrDeceEKc" });
+  expect(openLinkReq.postDataJSON()).toEqual({ url: "https://www.songsterr.com/a/wsa/oasis-wonderwall-tab-s1" });
+
+  await expect(page.getByRole("tablist")).toHaveCount(0);
 });
 
 test("editar adicionando um segundo link", async ({ request, page }) => {
@@ -207,4 +209,56 @@ test("busca sem resultado mostra mensagem específica", async ({ request, page }
   await page.getByLabel("Buscar").fill("zzzzz");
 
   await expect(page.getByText("Nenhuma música encontrada")).toBeVisible();
+});
+
+async function createSongs(request: import("@playwright/test").APIRequestContext, count: number) {
+  for (let i = 1; i <= count; i++) {
+    const res = await request.post(`${TEST_SERVER}/api/songs`, {
+      data: {
+        title: `Música ${String(i).padStart(2, "0")}`,
+        artist: "Artista",
+        status: "learning",
+        notes: "",
+        links: [{ url: `https://example.com/${i}` }],
+      },
+    });
+    expect(res.ok()).toBeTruthy();
+  }
+}
+
+test("com muitas músicas só a lista rola; título, filtros e cabeçalho ficam na tela", async ({ request, page }) => {
+  await createSongs(request, 40);
+  await page.goto("/");
+
+  const region = page.getByRole("region", { name: "Lista de músicas" });
+  await expect(region.getByRole("row")).toHaveCount(41);
+
+  const doc = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }));
+  expect(doc.scrollHeight).toBeLessThanOrEqual(doc.clientHeight);
+
+  const list = await region.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+
+  await region.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+
+  await expect(page.getByRole("heading", { name: "Repertório" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Nova música" })).toBeInViewport();
+  await expect(page.getByRole("columnheader", { name: "Música" })).toBeInViewport();
+  await expect(page.getByText("Música 40")).toBeInViewport();
+});
+
+test("com poucas músicas a lista não rola", async ({ request, page }) => {
+  await createSongs(request, 3);
+  await page.goto("/");
+
+  const region = page.getByRole("region", { name: "Lista de músicas" });
+  await expect(region.getByRole("row")).toHaveCount(4);
+
+  const list = await region.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+  expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
 });

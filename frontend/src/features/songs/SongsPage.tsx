@@ -2,14 +2,15 @@ import { useState } from "react";
 import { ActionIcon, Badge, Button, Group, Modal, Select, SegmentedControl, Stack, Table, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
-import { openUrl } from "../../api/desktop";
 import { useDeleteSong, useSongs, type Song, type SongFilters, type SongStatus } from "../../api/songs";
 import { EmptyState } from "../../components/EmptyState";
-import { PageHeader } from "../../components/PageHeader";
+import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
+import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { SongFormModal } from "./SongFormModal";
-import { providerLabels, statusLabels } from "./labels";
+import { SongLinkButton } from "./SongLinkButton";
+import { statusLabels } from "./labels";
 
 const statusFilterOptions = [
   { label: "Todas", value: "" },
@@ -38,40 +39,40 @@ export function SongsPage() {
 
   return (
     <>
-      <PageHeader
+      <Page
         title="Repertório"
+        scrollLabel="Lista de músicas"
         actions={
           <Button leftSection={<IconPlus size={16} />} onClick={() => setFormTarget("new")}>
             Nova música
           </Button>
         }
-      />
-
-      <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <TextInput
-            placeholder="Buscar música ou artista"
-            aria-label="Buscar"
-            leftSection={<IconSearch size={16} />}
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-            style={{ minWidth: 220 }}
-          />
-          <SegmentedControl
-            value={status}
-            onChange={(value) => setStatus(value as SongStatus | "")}
-            data={statusFilterOptions}
-          />
-          <Select
-            aria-label="Ordenar por"
-            data={sortOptions}
-            value={sort}
-            onChange={(value) => setSort((value as SongFilters["sort"]) ?? "artist")}
-            allowDeselect={false}
-            w={160}
-          />
-        </Group>
-
+        toolbar={
+          <Group justify="space-between" wrap="wrap">
+            <TextInput
+              placeholder="Buscar música ou artista"
+              aria-label="Buscar"
+              leftSection={<IconSearch size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+              style={{ minWidth: 220 }}
+            />
+            <SegmentedControl
+              value={status}
+              onChange={(value) => setStatus(value as SongStatus | "")}
+              data={statusFilterOptions}
+            />
+            <Select
+              aria-label="Ordenar por"
+              data={sortOptions}
+              value={sort}
+              onChange={(value) => setSort((value as SongFilters["sort"]) ?? "artist")}
+              allowDeselect={false}
+              w={160}
+            />
+          </Group>
+        }
+      >
         <QueryState query={songsQuery}>
           {(data) => (
             <SongsTable
@@ -83,7 +84,7 @@ export function SongsPage() {
             />
           )}
         </QueryState>
-      </Stack>
+      </Page>
 
       <SongFormModal
         opened={formTarget !== null}
@@ -136,6 +137,8 @@ function SongsTable({
   onEdit: (song: Song) => void;
   onDelete: (song: Song) => void;
 }) {
+  const { openLink } = useWorkspace();
+
   if (songs.length === 0) {
     if (hasFilters) {
       return <EmptyState title="Nenhuma música encontrada" />;
@@ -153,7 +156,7 @@ function SongsTable({
   }
 
   return (
-    <Table highlightOnHover>
+    <Table highlightOnHover stickyHeader>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Música</Table.Th>
@@ -171,7 +174,7 @@ function SongsTable({
                 component="button"
                 type="button"
                 fw={500}
-                onClick={() => song.links[0] && openUrl(song.links[0].url)}
+                onClick={() => song.links[0] && openLink(song, song.links[0])}
                 style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
               >
                 {song.title}
@@ -183,20 +186,9 @@ function SongsTable({
             </Table.Td>
             <Table.Td>
               <Group gap="xs">
-                {song.links.map((link) => {
-                  const { text, icon: Icon } = providerLabels[link.provider];
-                  return (
-                    <Button
-                      key={link.id}
-                      size="compact-xs"
-                      variant="light"
-                      leftSection={<Icon size={14} />}
-                      onClick={() => openUrl(link.url)}
-                    >
-                      {text}
-                    </Button>
-                  );
-                })}
+                {song.links.map((link) => (
+                  <SongLinkButton key={link.id} song={song} link={link} />
+                ))}
               </Group>
             </Table.Td>
             <Table.Td>
@@ -215,3 +207,4 @@ function SongsTable({
     </Table>
   );
 }
+

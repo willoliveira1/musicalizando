@@ -11,17 +11,20 @@ import {
   useRestoreBackup,
   useRunBackup,
 } from "../../api/backup";
-import { PageHeader } from "../../components/PageHeader";
+import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
 import { formatDateTime, formatKB } from "../../lib/format";
+import { TabLimitsCard } from "./TabLimitsCard";
 
 export function SettingsPage() {
   return (
-    <>
-      <PageHeader title="Configurações" />
-      <BackupCard />
-    </>
+    <Page title="Configurações" scrollLabel="Configurações">
+      <Stack>
+        <TabLimitsCard />
+        <BackupCard />
+      </Stack>
+    </Page>
   );
 }
 

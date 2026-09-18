@@ -24,6 +24,11 @@ func (markDirtyModule) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/mark-test/invalid", func(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, apperr.Validation(map[string]string{"campo": "obrigatório"}))
 	})
+	for _, pattern := range []string{"PUT /api/ui-state", "PUT /api/settings/tabs"} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			WriteJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+		})
+	}
 }
 
 func TestMarkDirtyOnWrite(t *testing.T) {
@@ -36,6 +41,8 @@ func TestMarkDirtyOnWrite(t *testing.T) {
 		{"POST 200 marca", http.MethodPost, "/api/mark-test", true},
 		{"GET não marca", http.MethodGet, "/api/mark-test", false},
 		{"POST 422 não marca", http.MethodPost, "/api/mark-test/invalid", false},
+		{"PUT do estado da interface não marca", http.MethodPut, "/api/ui-state", false},
+		{"PUT dos limites de abas marca", http.MethodPut, "/api/settings/tabs", true},
 	}
 
 	for _, tt := range tests {

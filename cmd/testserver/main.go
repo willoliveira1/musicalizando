@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"agrega-musicas/internal/appdir"
 	"agrega-musicas/internal/db"
@@ -26,8 +27,22 @@ type testServer struct {
 	handler http.Handler
 }
 
+// removeAllRetry apaga a pasta tentando de novo por até 3 s: logo depois de
+// fechar o banco, o Windows (antivírus, indexador) às vezes ainda segura o
+// data.db por um instante ("arquivo já está sendo usado por outro processo").
+func removeAllRetry(dir string) error {
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		err := os.RemoveAll(dir)
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func (ts *testServer) build() error {
-	if err := os.RemoveAll(dataDir); err != nil {
+	if err := removeAllRetry(dataDir); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
