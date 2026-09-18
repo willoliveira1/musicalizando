@@ -1,3 +1,5 @@
+import { log } from "../log";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -17,6 +19,11 @@ type ErrorBody = {
   };
 };
 
+// Só falhas do backend (500) ou sem resposta: 4xx é validação normal.
+function logFailure(method: string, path: string, status: number, code: string) {
+  log.error("api.failed", { method, path, status, code });
+}
+
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -26,6 +33,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
+    logFailure(method, path, 0, "network");
     throw new ApiError(0, "network", "Não foi possível falar com o backend");
   }
 
@@ -42,6 +50,9 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
   if (!res.ok) {
     const errorBody = data as ErrorBody;
+    if (res.status >= 500) {
+      logFailure(method, path, res.status, errorBody.error?.code ?? "");
+    }
     throw new ApiError(res.status, errorBody.error.code, errorBody.error.message, errorBody.error.fields);
   }
 

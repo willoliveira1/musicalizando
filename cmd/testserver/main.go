@@ -4,6 +4,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"flag"
 	"log"
 	"log/slog"
@@ -16,10 +17,16 @@ import (
 	"agrega-musicas/internal/appdir"
 	"agrega-musicas/internal/db"
 	"agrega-musicas/internal/desktop"
+	"agrega-musicas/internal/logging"
 	"agrega-musicas/internal/server"
 )
 
-var dataDir = filepath.Join(os.TempDir(), "agrega-e2e")
+var (
+	dataDir = filepath.Join(os.TempDir(), "agrega-e2e")
+	// Fora de dataDir, que é apagada a cada teste: o fixture dos testes de
+	// interface lê o trecho do log de cada teste e anexa quando ele falha.
+	logsDir = filepath.Join(os.TempDir(), "agrega-e2e-logs")
+)
 
 type testServer struct {
 	mu      sync.RWMutex
@@ -88,6 +95,10 @@ func (ts *testServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ts.reset(w, r)
 		return
 	}
+	if r.Method == http.MethodGet && r.URL.Path == "/__test/log-offset" {
+		logOffset(w)
+		return
+	}
 
 	ts.mu.RLock()
 	handler := ts.handler
@@ -95,9 +106,30 @@ func (ts *testServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler.ServeHTTP(w, r)
 }
 
+// logOffset responde o arquivo de log do dia e o tamanho atual dele: o
+// fixture guarda isso antes de cada teste e lê dali em diante.
+func logOffset(w http.ResponseWriter) {
+	file := filepath.Join(logsDir, logging.FileName(time.Now()))
+	var offset int64
+	if info, err := os.Stat(file); err == nil {
+		offset = info.Size()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"file": file, "offset": offset})
+}
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:4010", "endereço para escutar")
 	flag.Parse()
+
+	if err := os.MkdirAll(logsDir, 0o755); err != nil {
+		log.Fatal(err)
+	}
+	_, logCloser, err := logging.Setup(logsDir, true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer logCloser.Close()
 
 	ts := &testServer{}
 	if err := ts.build(); err != nil {

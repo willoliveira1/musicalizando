@@ -13,6 +13,8 @@ const PORT = 9333;
 
 export type AppHandle = {
   page: Page;
+  // Conteúdo atual do log do app (Go e tela, source=front).
+  readLog: () => string;
   // Chama a API do app de dentro da página (http://wails.localhost/api/...).
   api: <T = unknown>(method: string, apiPath: string, body?: unknown) => Promise<{ status: number; body: T }>;
   // Fecha e abre o app de novo com os mesmos dados.
@@ -60,8 +62,20 @@ async function close(proc: ChildProcess, browser: Browser) {
   await exited;
 }
 
+// Todo o log do app (Go e tela) desta pasta de dados.
+function readAppLog(dataDir: string): string {
+  const logsDir = path.join(dataDir, "logs");
+  if (!fs.existsSync(logsDir)) return "";
+  return fs
+    .readdirSync(logsDir)
+    .filter((name) => name.endsWith(".log"))
+    .sort()
+    .map((name) => fs.readFileSync(path.join(logsDir, name), "utf8"))
+    .join("");
+}
+
 export const test = base.extend<{ app: AppHandle }>({
-  app: async ({}, use) => {
+  app: async ({}, use, testInfo) => {
     if (!fs.existsSync(EXE)) {
       throw new Error(`App não encontrado em ${EXE}. Rode "wails3 build" antes.`);
     }
@@ -77,6 +91,7 @@ export const test = base.extend<{ app: AppHandle }>({
     let current = await launch(dataDir);
     const handle: AppHandle = {
       page: current.page,
+      readLog: () => readAppLog(dataDir),
       api: (method, apiPath, body) =>
         handle.page.evaluate(
           async ({ method, apiPath, body }) => {
@@ -98,6 +113,9 @@ export const test = base.extend<{ app: AppHandle }>({
 
     await use(handle);
     await close(current.proc, current.browser);
+    if (testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach("app.log", { body: readAppLog(dataDir), contentType: "text/plain" });
+    }
   },
 });
 

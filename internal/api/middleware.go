@@ -34,9 +34,17 @@ func Recoverer(next http.Handler) http.Handler {
 	})
 }
 
+// logsPath recebe os logs da tela (internal/clientlog). Não gera linha "api"
+// (cada envio viraria uma linha a mais) nem marca o banco como alterado.
+const logsPath = "/api/logs"
+
 // RequestLogger loga cada requisição com método, caminho, status e duração.
 func RequestLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == logsPath {
+			next.ServeHTTP(w, r)
+			return
+		}
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
@@ -50,8 +58,8 @@ type WriteObserver interface{ MarkDirty() }
 
 // MarkDirtyOnWrite chama observer.MarkDirty() depois de qualquer requisição
 // que não seja GET e tenha respondido com sucesso (status < 400), exceto as
-// dos endpoints de backup e desktop e o estado da interface (trocar de aba
-// não deve gerar backup).
+// dos endpoints de backup e desktop, o estado da interface (trocar de aba
+// não deve gerar backup) e os logs da tela.
 func MarkDirtyOnWrite(observer WriteObserver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,5 +75,6 @@ func MarkDirtyOnWrite(observer WriteObserver) func(http.Handler) http.Handler {
 func skipsDirty(path string) bool {
 	return strings.HasPrefix(path, "/api/backup") ||
 		strings.HasPrefix(path, "/api/desktop") ||
-		path == "/api/ui-state"
+		path == "/api/ui-state" ||
+		path == logsPath
 }

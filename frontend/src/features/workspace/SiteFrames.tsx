@@ -1,7 +1,9 @@
 import { Box, Center, Loader } from "@mantine/core";
+import { useEffect } from "react";
 import { useEmbeddable } from "../../api/linkInfo";
 import type { OpenTab } from "../../api/uiState";
 import { siteTarget } from "../../lib/tabs/sites";
+import { log } from "../../log";
 import { BlockedSite } from "./BlockedSite";
 import { useWorkspace } from "./WorkspaceProvider";
 
@@ -21,7 +23,7 @@ export function SiteFrames() {
             key={tab.url}
             style={{ position: "absolute", inset: 0, display: tab.url === activeUrl ? "block" : "none" }}
           >
-            <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} onClose={() => close(tab.url)} />
+            <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} onClose={() => close(tab.url, "blocked_site")} />
           </Box>
         ))}
     </Box>
@@ -31,6 +33,14 @@ export function SiteFrames() {
 function SiteFrame({ tab, reloadKey, onClose }: { tab: OpenTab; reloadKey: number; onClose: () => void }) {
   const target = siteTarget(tab.url, tab.provider);
   const check = useEmbeddable(tab.url, target.mode === "check");
+
+  useEffect(() => {
+    if (check.data) {
+      log.info("site.embeddable", { url: tab.url, ...check.data });
+    } else if (check.isError) {
+      log.warn("site.embeddable", { url: tab.url, embeddable: true, checked: false, reason: "request_failed" });
+    }
+  }, [tab.url, check.data, check.isError]);
 
   if (target.mode === "check") {
     if (check.isPending) {

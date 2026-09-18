@@ -1,5 +1,6 @@
 import { createHashRouter } from "react-router";
 import { AppLayout } from "./components/AppLayout";
+import { RouteError } from "./components/RouteError";
 import { ChordsPage } from "./features/chords/ChordsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SongsPage } from "./features/songs/SongsPage";
@@ -14,6 +15,7 @@ export const router = createHashRouter([
         <AppLayout />
       </WorkspaceProvider>
     ),
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <SongsPage /> },
       { path: "acordes", element: <ChordsPage /> },

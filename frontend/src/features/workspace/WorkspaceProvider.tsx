@@ -8,6 +8,8 @@ import { useTabLimits } from "../../api/settings";
 import type { Song, SongLink } from "../../api/songs";
 import { emptyUiState, fetchUiState, saveUiState, type OpenTab, type UiState } from "../../api/uiState";
 import { notifyError, notifyErrorMessage } from "../../components/notify";
+import { errorFields } from "../../lib/log/errors";
+import { log } from "../../log";
 import { shortcutAction } from "../../lib/tabs/shortcuts";
 import { siteTarget } from "../../lib/tabs/sites";
 import {
@@ -23,6 +25,13 @@ import { providerLabels } from "../songs/labels";
 
 export const SITE_VIEW_PATH = "/aba";
 
+// Por que a aba fechou, para o log (tab.close).
+export type CloseReason = "button" | "shortcut" | "blocked_site";
+
+// URLs que estavam em before e sumiram em after.
+const removedUrls = (before: string[], after: string[]) => before.filter((url) => !after.includes(url));
+const tabUrls = (s: UiState) => s.tabs.map((t) => t.url);
+
 type WorkspaceContextValue = {
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -34,7 +43,7 @@ type WorkspaceContextValue = {
   onSiteView: boolean;
   openLink: (song: Song, link: SongLink) => void;
   activate: (url: string) => void;
-  close: (url: string) => void;
+  close: (url: string, reason?: CloseReason, extra?: Record<string, unknown>) => void;
   reload: (url: string) => void;
 
   drawerOpen: boolean;
@@ -98,12 +107,41 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
 
   // Limites mais baixos valem na hora.
   useEffect(() => {
-    setState((prev) => enforceOpenLimit(prev, limits.maxOpen));
-  }, [limits.maxOpen]);
+    const next = enforceOpenLimit(state, limits.maxOpen);
+    if (next !== state) {
+      for (const url of removedUrls(tabUrls(state), tabUrls(next))) {
+        log.info("tab.evicted", { url, max_open: limits.maxOpen, reason: "limit_lowered" });
+      }
+      setState(next);
+    }
+  }, [state, limits.maxOpen]);
 
   useEffect(() => {
-    setLoaded((prev) => nextLoaded(prev, state, limits.maxLoaded));
-  }, [state, limits.maxLoaded]);
+    const next = nextLoaded(loaded, state, limits.maxLoaded);
+    if (next !== loaded) {
+      const open = tabUrls(state);
+      for (const url of removedUrls(loaded, next).filter((u) => open.includes(u))) {
+        log.debug("tab.unloaded", { url, max_loaded: limits.maxLoaded });
+      }
+      setLoaded(next);
+    }
+  }, [loaded, state, limits.maxLoaded]);
+
+  // Só quando o valor muda de verdade: o modo estrito do React roda os efeitos
+  // duas vezes ao montar, e isso duplicaria as linhas.
+  const lastPath = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastPath.current === location.pathname) return;
+    lastPath.current = location.pathname;
+    log.debug("nav", { path: location.pathname });
+  }, [location.pathname]);
+
+  const lastDrawerOpen = useRef(drawerOpen);
+  useEffect(() => {
+    if (lastDrawerOpen.current === drawerOpen) return;
+    lastDrawerOpen.current = drawerOpen;
+    log.debug("drawer.toggle", { open: drawerOpen });
+  }, [drawerOpen]);
 
   // A gaveta só existe por cima de um site.
   useEffect(() => {
@@ -125,21 +163,29 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
 
   const openLink = useCallback(
     (song: Song, link: SongLink) => {
-      if (siteTarget(link.url, link.provider).mode === "browser") {
-        setDrawerOpen(false);
+      const target = siteTarget(link.url, link.provider);
+      setDrawerOpen(false);
+      if (target.mode === "browser") {
+        log.info("tab.open_browser", { url: link.url, provider: link.provider });
         openUrl(link.url).catch(notifyError);
         return;
       }
-      setDrawerOpen(false);
       const title = `${song.title} — ${providerLabels[link.provider].text}`;
-      setState((prev) => openTab(prev, { url: link.url, title, provider: link.provider }, limits, now()));
+      const alreadyOpen = state.tabs.some((t) => t.url === link.url);
+      const next = openTab(state, { url: link.url, title, provider: link.provider }, limits, now());
+      log.info("tab.open", { url: link.url, provider: link.provider, mode: target.mode, already_open: alreadyOpen });
+      for (const url of removedUrls(tabUrls(state), tabUrls(next))) {
+        log.info("tab.evicted", { url, max_open: limits.maxOpen, reason: "open_limit" });
+      }
+      setState(next);
       navigate(SITE_VIEW_PATH);
     },
-    [limits, navigate],
+    [state, limits, navigate],
   );
 
   const activate = useCallback(
     (url: string) => {
+      log.debug("tab.activate", { url });
       setState((prev) => activateTab(prev, url, now()));
       navigate(SITE_VIEW_PATH);
     },
@@ -147,7 +193,8 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   );
 
   const close = useCallback(
-    (url: string) => {
+    (url: string, reason: CloseReason = "button", extra?: Record<string, unknown>) => {
+      log.info("tab.close", { url, reason, ...extra });
       const next = closeTab(state, url);
       setState(next);
       if (next.tabs.length === 0 && onSiteView) {
@@ -157,7 +204,8 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     [state, onSiteView, navigate],
   );
 
-  const reload = useCallback((url: string) => {
+  const reload = useCallback((url: string, reason: "button" | "shortcut" = "button") => {
+    log.info("tab.reload", { url, reason });
     setReloadKeys((prev) => ({ ...prev, [url]: (prev[url] ?? 0) + 1 }));
   }, []);
 
@@ -226,8 +274,14 @@ function useSaveState(state: UiState, initial: UiState) {
       saveUiState(next)
         .then(() => {
           saveFailed.current = false;
+          log.debug("ui_state.saved", {
+            tabs: next.tabs.length,
+            active_url: next.activeUrl,
+            sidebar_collapsed: next.sidebarCollapsed,
+          });
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          log.warn("ui_state.save_failed", { message: errorFields(error).message });
           if (!saveFailed.current) {
             saveFailed.current = true;
             notifyErrorMessage("Não foi possível salvar o estado das abas");
@@ -257,8 +311,8 @@ type ShortcutDeps = {
   onSiteView: boolean;
   activeUrl: string;
   closeDrawer: () => void;
-  closeTab: (url: string) => void;
-  reloadTab: (url: string) => void;
+  closeTab: (url: string, reason: CloseReason, extra?: Record<string, unknown>) => void;
+  reloadTab: (url: string, reason: "button" | "shortcut") => void;
 };
 
 // Esc e F5 chegam por dois caminhos: o keydown da página (foco no app) e o
@@ -269,6 +323,10 @@ function useShortcuts({ drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab
 
   useEffect(() => {
     const onChange = () => {
+      log.info("fullscreen.change", {
+        active: document.fullscreenElement !== null,
+        element: document.fullscreenElement?.tagName ?? "",
+      });
       if (!document.fullscreenElement) {
         lastFullscreenExit.current = Date.now();
       }
@@ -279,7 +337,7 @@ function useShortcuts({ drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab
 
   useEffect(() => {
     const run = (key: "escape" | "reload", source: "native" | "page", windowFullscreen = false) => {
-      const action = shortcutAction({
+      const ctx = {
         key,
         source,
         focusInSite: document.activeElement?.tagName === "IFRAME",
@@ -290,6 +348,26 @@ function useShortcuts({ drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab
         windowFullscreen,
         onSiteView,
         hasActiveTab: activeUrl !== "",
+      } as const;
+      const action = shortcutAction(ctx);
+      const shortcutFields = {
+        key,
+        shortcut_source: source,
+        focus_in_site: ctx.focusInSite,
+        fullscreen: ctx.fullscreen,
+        window_fullscreen: ctx.windowFullscreen,
+      };
+      log.info("shortcut", {
+        key,
+        source,
+        action,
+        focus_in_site: ctx.focusInSite,
+        modal_open: ctx.modalOpen,
+        drawer_open: ctx.drawerOpen,
+        fullscreen: ctx.fullscreen,
+        just_left_fullscreen: ctx.justLeftFullscreen,
+        window_fullscreen: ctx.windowFullscreen,
+        on_site_view: ctx.onSiteView,
       });
       switch (action) {
         case "closeDrawer":
@@ -299,10 +377,10 @@ function useShortcuts({ drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab
           document.exitFullscreen().catch(() => {});
           break;
         case "closeTab":
-          closeTab(activeUrl);
+          closeTab(activeUrl, "shortcut", shortcutFields);
           break;
         case "reloadTab":
-          reloadTab(activeUrl);
+          reloadTab(activeUrl, "shortcut");
           break;
       }
       return action;

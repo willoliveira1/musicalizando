@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { useTabLimits, useUpdateTabLimits, type TabLimits } from "../../api/settings";
 import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
+import { log } from "../../log";
 import {
   MAX_LOADED_LIMIT,
   MAX_OPEN_LIMIT,
@@ -55,7 +56,10 @@ function TabLimitsFields({ saved }: { saved: TabLimits }) {
     const limits = toTabLimits(adjusted);
     lastSent.current = limits;
     update.mutate(limits, {
-      onSuccess: () => notifySuccess("Limites de abas salvos"),
+      onSuccess: () => {
+        log.info("settings.tab_limits_saved", { max_open: limits.maxOpen, max_loaded: limits.maxLoaded });
+        notifySuccess("Limites de abas salvos");
+      },
       onError: (error) => {
         lastSent.current = previous;
         if (error instanceof ApiError && error.fields) {

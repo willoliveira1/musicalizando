@@ -119,8 +119,14 @@ func main() {
 			"F5":     func(w application.Window) { sendShortcut(w, "reload", fullscreen) },
 		},
 	})
-	mainWindow.OnWindowEvent(events.Windows.WindowFullscreen, func(*application.WindowEvent) { fullscreen.Enter() })
-	mainWindow.OnWindowEvent(events.Windows.WindowUnFullscreen, func(*application.WindowEvent) { fullscreen.Exit() })
+	mainWindow.OnWindowEvent(events.Windows.WindowFullscreen, func(*application.WindowEvent) {
+		slog.Debug("window.fullscreen", "active", true)
+		fullscreen.Enter()
+	})
+	mainWindow.OnWindowEvent(events.Windows.WindowUnFullscreen, func(*application.WindowEvent) {
+		slog.Debug("window.fullscreen", "active", false)
+		fullscreen.Exit()
+	})
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

@@ -2,6 +2,8 @@
 package logging
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,25 +17,43 @@ const maxAgeDays = 14
 
 // Setup abre (ou cria) o arquivo de log do dia em logsDir, define o logger padrão
 // e devolve o logger e um io.Closer para fechar o arquivo no encerramento da aplicação.
-func Setup(logsDir string, alsoStdout bool) (*slog.Logger, io.Closer, error) {
+// Com dev, o nível é Debug e o log também vai para o terminal; senão, Info.
+// Toda linha leva run=, um identificador desta execução do app.
+func Setup(logsDir string, dev bool) (*slog.Logger, io.Closer, error) {
 	cleanOldLogs(logsDir)
 
-	fileName := fmt.Sprintf("app-%s.log", time.Now().Format("2006-01-02"))
+	fileName := FileName(time.Now())
 	file, err := os.OpenFile(filepath.Join(logsDir, fileName), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	var writer io.Writer = file
-	if alsoStdout {
+	if dev {
 		writer = io.MultiWriter(file, os.Stdout)
 	}
 
-	handler := slog.NewTextHandler(writer, &slog.HandlerOptions{Level: slog.LevelInfo})
-	logger := slog.New(handler)
+	level := slog.LevelInfo
+	if dev {
+		level = slog.LevelDebug
+	}
+	handler := slog.NewTextHandler(writer, &slog.HandlerOptions{Level: level})
+	logger := slog.New(handler).With("run", newRunID())
 	slog.SetDefault(logger)
 
 	return logger, file, nil
+}
+
+// newRunID devolve 8 caracteres hexadecimais aleatórios.
+func newRunID() string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// FileName devolve o nome do arquivo de log do dia t.
+func FileName(t time.Time) string {
+	return fmt.Sprintf("app-%s.log", t.Format("2006-01-02"))
 }
 
 func cleanOldLogs(logsDir string) {

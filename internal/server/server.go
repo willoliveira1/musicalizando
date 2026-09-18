@@ -9,6 +9,7 @@ import (
 
 	"agrega-musicas/internal/api"
 	"agrega-musicas/internal/backup"
+	"agrega-musicas/internal/clientlog"
 	"agrega-musicas/internal/desktop"
 	"agrega-musicas/internal/linkinfo"
 	"agrega-musicas/internal/settings"
@@ -36,8 +37,9 @@ func New(d Deps) (*Server, error) {
 	songsHandler := songs.NewHandler(songs.NewService(songs.NewRepository(d.DB)))
 	linkInfoHandler := linkinfo.NewHandler(linkinfo.NewService())
 	settingsHandler := settings.NewHandler(settings.NewService(st))
+	clientLogHandler := clientlog.NewHandler(clientlog.NewService(nil))
 
-	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler)
+	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }
