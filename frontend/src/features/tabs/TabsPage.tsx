@@ -1,5 +1,6 @@
-import { Button, Table, Text } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { Button, Group, Table, Text } from "@mantine/core";
+import { IconFileImport, IconPlus } from "@tabler/icons-react";
+import { useDisclosure } from "@mantine/hooks";
 import { useNavigate } from "react-router";
 import { useCreateTab, useTabs } from "../../api/tabs";
 import { EmptyState } from "../../components/EmptyState";
@@ -7,8 +8,9 @@ import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
 import { notifyError } from "../../components/notify";
 import { formatDateTime } from "../../lib/format";
-import { TUNING_PRESETS } from "../../lib/music/tunings";
-import { newDocument } from "../../lib/tab/model";
+import { CUSTOM_TUNING_ID, TUNING_PRESETS } from "../../lib/music/tunings";
+import { newDocument, type Stave } from "../../lib/tab/model";
+import { ImportTabModal } from "./ImportTabModal";
 import { tuningLabel } from "../../lib/music/tunings";
 
 const DEFAULT_BPM = 80;
@@ -18,14 +20,16 @@ export function TabsPage() {
   const createTab = useCreateTab();
   const navigate = useNavigate();
 
-  const create = () =>
+  const [importOpen, importModal] = useDisclosure(false);
+
+  const create = (title = "Sem título", staves?: Stave[], tuning?: string[] | null) =>
     createTab.mutate(
       {
-        title: "Sem título",
-        tuning: TUNING_PRESETS[0].notes,
-        tuningName: TUNING_PRESETS[0].id,
+        title,
+        tuning: tuning ?? TUNING_PRESETS[0].notes,
+        tuningName: tuning && tuning !== TUNING_PRESETS[0].notes ? CUSTOM_TUNING_ID : TUNING_PRESETS[0].id,
         bpm: DEFAULT_BPM,
-        content: newDocument(),
+        content: staves ? { ...newDocument(), staves } : newDocument(),
       },
       {
         onSuccess: (tab) => navigate(`/tabs/${tab.id}`),
@@ -37,9 +41,14 @@ export function TabsPage() {
     <Page
       title="Tablaturas"
       actions={
-        <Button leftSection={<IconPlus size={16} />} loading={createTab.isPending} onClick={create}>
-          Nova tablatura
-        </Button>
+        <Group gap="xs" wrap="nowrap">
+          <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={importModal.open}>
+            Importar ASCII
+          </Button>
+          <Button leftSection={<IconPlus size={16} />} loading={createTab.isPending} onClick={() => create()}>
+            Nova tablatura
+          </Button>
+        </Group>
       }
       scrollLabel="Lista de tablaturas"
     >
@@ -50,7 +59,7 @@ export function TabsPage() {
               title="Nenhuma tablatura ainda"
               description="Crie uma tablatura e digite direto pelo teclado."
               action={
-                <Button leftSection={<IconPlus size={16} />} onClick={create}>
+                <Button leftSection={<IconPlus size={16} />} onClick={() => create()}>
                   Nova tablatura
                 </Button>
               }
@@ -83,6 +92,16 @@ export function TabsPage() {
           )
         }
       </QueryState>
+
+      <ImportTabModal
+        opened={importOpen}
+        onClose={importModal.close}
+        loading={createTab.isPending}
+        onConfirm={(staves, tuning) => {
+          importModal.close();
+          create("Tablatura importada", staves, tuning);
+        }}
+      />
     </Page>
   );
 }

@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useDebouncedCallback, useDisclosure } from "@mantine/hooks";
-import { IconArrowLeft, IconCopy, IconFileText, IconTrash } from "@tabler/icons-react";
+import { IconArrowLeft, IconCopy, IconDownload, IconFileImport, IconFileText, IconTrash } from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useDeleteTab, useTab, useUpdateTab, type Tab, type TabInput } from "../../api/tabs";
@@ -27,9 +27,15 @@ import {
   tuningLabel,
   tuningPreset,
 } from "../../lib/music/tunings";
-import { initialState, reduce, type EditorAction } from "../../lib/tab/editor";
+import { saveTextFile } from "../../api/desktop-save";
+import { selectedColumns } from "../../lib/tab/editor";
+import { exportFileName } from "../../lib/tab/export";
+import { historyReduce, initialHistory, type HistoryAction } from "../../lib/tab/history";
+import type { Stave } from "../../lib/tab/model";
+import { layoutStave, staveLines } from "../../lib/tab/render";
 import { renderTabText } from "../../lib/tab/render";
 import { log } from "../../log";
+import { ImportTabModal } from "./ImportTabModal";
 import { TabEditor } from "./TabEditor";
 
 const SAVE_DELAY = 1000;
@@ -55,13 +61,28 @@ function Editor({ tab }: { tab: Tab }) {
   const [tuning, setTuning] = useState(tab.tuning);
   const [tuningName, setTuningName] = useState(tab.tuningName);
   const [bpm, setBpm] = useState(tab.bpm);
-  const [state, dispatch] = useReducer(
-    (current: ReturnType<typeof initialState>, action: EditorAction) => reduce(current, action, tuning),
+  const [history, rawDispatch] = useReducer(
+    (current: ReturnType<typeof initialHistory>, action: HistoryAction) => historyReduce(current, action, tuning),
     tab.content,
-    initialState,
+    initialHistory,
   );
+  const state = history.present;
+
+  // Copiar e recortar também levam o texto para a área de transferência do
+  // Windows (melhor esforço: se o navegador recusar, o interno continua valendo).
+  const dispatch = (action: HistoryAction) => {
+    if (action.type === "copy" || action.type === "cut") {
+      const columns = selectedColumns(state);
+      if (columns.length > 0) {
+        const lines = staveLines(layoutStave({ columns }, tuning, 0)).join("\n");
+        navigator.clipboard?.writeText(lines).catch(() => {});
+      }
+    }
+    rawDispatch(action);
+  };
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [textOpen, text] = useDisclosure(false);
+  const [importOpen, importModal] = useDisclosure(false);
   const [deleteOpen, remove] = useDisclosure(false);
 
   const doc = state.doc;
@@ -102,6 +123,25 @@ function Editor({ tab }: { tab: Tab }) {
     }
   };
 
+  const tabText = () =>
+    renderTabText(doc, tuning, { title: title || "Sem título", tuningLabel: tuningLabel(tuningName, tuning), bpm });
+
+  function exportTxt() {
+    saveTextFile(exportFileName(title), tabText()).then(
+      (path) => {
+        if (path) notifySuccess("Salvo em " + path);
+      },
+      (error: unknown) => notifyError(error),
+    );
+  }
+
+  // As tablaturas importadas entram no fim do documento, num passo só.
+  function importStaves(staves: Stave[]) {
+    dispatch({ type: "appendStaves", staves });
+    importModal.close();
+    notifySuccess("Tablatura importada");
+  }
+
   const customNote = (index: number, note: string) =>
     setTuning((prev) => prev.map((value, i) => (i === index ? note : value)));
 
@@ -113,6 +153,12 @@ function Editor({ tab }: { tab: Tab }) {
           <SaveIndicator save={save} onRetry={persist} />
           <Button variant="default" leftSection={<IconFileText size={16} />} onClick={text.open}>
             Ver texto
+          </Button>
+          <Button variant="default" leftSection={<IconDownload size={16} />} onClick={exportTxt}>
+            Exportar .txt
+          </Button>
+          <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={importModal.open}>
+            Importar ASCII
           </Button>
           <Tooltip label="Excluir tablatura">
             <ActionIcon variant="light" color="red" aria-label="Excluir tablatura" onClick={remove.open}>
@@ -185,23 +231,20 @@ function Editor({ tab }: { tab: Tab }) {
       }
       scrollLabel="Tablatura"
     >
-      <TabEditor doc={doc} cursor={state.cursor} tuning={tuning} onAction={dispatch} />
+      <TabEditor doc={doc} cursor={state.cursor} selection={state.selection} tuning={tuning} onAction={dispatch} />
+
+      <ImportTabModal opened={importOpen} onClose={importModal.close} onConfirm={(staves) => importStaves(staves)} />
 
       <Modal opened={textOpen} onClose={text.close} title="Texto da tablatura" size="xl">
         <Stack>
           <Code block style={{ whiteSpace: "pre", overflowX: "auto" }}>
-            {renderTabText(doc, tuning, { title: title || "Sem título", tuningLabel: tuningLabel(tuningName, tuning), bpm })}
+            {tabText()}
           </Code>
           <Group justify="flex-end">
             <Button
               leftSection={<IconCopy size={16} />}
               onClick={() => {
-                const content = renderTabText(doc, tuning, {
-                  title: title || "Sem título",
-                  tuningLabel: tuningLabel(tuningName, tuning),
-                  bpm,
-                });
-                navigator.clipboard.writeText(content).then(
+                navigator.clipboard.writeText(tabText()).then(
                   () => notifySuccess("Texto copiado"),
                   () => notifyError(new Error("Não foi possível copiar")),
                 );

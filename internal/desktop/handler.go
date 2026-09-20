@@ -21,6 +21,7 @@ func NewHandler(d Desktop) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/desktop/restart", h.restart)
 	mux.HandleFunc("POST /api/desktop/open-url", h.openURL)
+	mux.HandleFunc("POST /api/desktop/save-text", h.saveText)
 }
 
 func (h *Handler) restart(w http.ResponseWriter, r *http.Request) {
@@ -52,4 +53,28 @@ func (h *Handler) openURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteNoContent(w)
+}
+
+type saveTextRequest struct {
+	SuggestedName string `json:"suggestedName"`
+	Content       string `json:"content"`
+}
+
+// saveText abre o diálogo de salvar do sistema; path vazio = o usuário cancelou.
+func (h *Handler) saveText(w http.ResponseWriter, r *http.Request) {
+	var req saveTextRequest
+	if err := api.DecodeJSON(r, &req); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	if strings.TrimSpace(req.SuggestedName) == "" {
+		api.WriteError(w, r, apperr.Validation(map[string]string{"suggestedName": "Informe o nome do arquivo"}))
+		return
+	}
+	path, err := h.desktop.SaveTextFile(req.SuggestedName, req.Content)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]string{"path": path})
 }

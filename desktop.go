@@ -26,6 +26,22 @@ func (d *wailsDesktop) ChooseDirectory(title string) (string, error) {
 		PromptForSingleSelection()
 }
 
+// SaveTextFile abre o diálogo de salvar e grava o texto com quebras do Windows.
+func (d *wailsDesktop) SaveTextFile(suggestedName, content string) (string, error) {
+	path, err := d.app.Dialog.SaveFile().
+		SetFilename(suggestedName).
+		AddFilter("Texto", "*.txt").
+		CanCreateDirectories(true).
+		PromptForSingleSelection()
+	if err != nil || path == "" {
+		return "", err
+	}
+	if err := os.WriteFile(path, []byte(desktop.WindowsText(content)), 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
 func (d *wailsDesktop) OpenURL(url string) error {
 	return d.app.Browser.OpenURL(url)
 }

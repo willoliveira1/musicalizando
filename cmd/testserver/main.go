@@ -66,7 +66,7 @@ func (ts *testServer) build() error {
 		return err
 	}
 
-	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: &desktop.Fake{ChosenDir: backupsDir}})
+	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: &desktop.Fake{ChosenDir: backupsDir, SavePath: filepath.Join(dataDir, "export.txt")}})
 	if err != nil {
 		sqlDB.Close()
 		return err

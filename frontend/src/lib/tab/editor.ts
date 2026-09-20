@@ -5,7 +5,15 @@ export type Cursor = { stave: number; column: number; string: number }; // colum
 
 export type LastDigit = { at: number; stave: number; column: number; string: number };
 
-export type EditorState = { doc: TabDocument; cursor: Cursor; lastDigit: LastDigit | null };
+// Intervalo de colunas selecionado dentro de um stave (todas as cordas).
+export type Selection = { stave: number; from: number; to: number };
+
+export type EditorState = {
+  doc: TabDocument;
+  cursor: Cursor;
+  lastDigit: LastDigit | null;
+  selection: Selection | null;
+};
 
 export type EditorAction =
   | { type: "move"; dir: "left" | "right" | "up" | "down" }
@@ -15,14 +23,58 @@ export type EditorAction =
   | { type: "backspace" }
   | { type: "deleteColumn" }
   | { type: "splitStave" }
-  | { type: "setCursor"; cursor: Cursor };
+  | { type: "setCursor"; cursor: Cursor }
+  | { type: "extendSelection"; dir: "left" | "right" }
+  | { type: "selectTo"; cursor: Cursor }
+  | { type: "clearSelection" }
+  | { type: "copy" }
+  | { type: "cut" }
+  | { type: "paste" }
+  | { type: "duplicate" }
+  | { type: "insertColumn" }
+  | { type: "addStave" }
+  | { type: "appendStaves"; staves: Stave[] }
+  | { type: "deleteStave"; stave: number };
 
 // Dois dígitos viram um número só (1 e 2 = 12) se vierem rápido, na mesma célula.
 export const DIGIT_JOIN_MS = 800;
 
 export function initialState(doc: TabDocument): EditorState {
   const stave = Math.max(0, doc.staves.length - 1);
-  return { doc, cursor: { stave, column: doc.staves[stave]?.columns.length ?? 0, string: 0 }, lastDigit: null };
+  return {
+    doc,
+    cursor: { stave, column: doc.staves[stave]?.columns.length ?? 0, string: 0 },
+    lastDigit: null,
+    selection: null,
+  };
+}
+
+// Área de transferência interna (só desta janela).
+let clipboard: Column[] = [];
+
+export function clipboardColumns(): Column[] {
+  return clipboard;
+}
+
+export function setClipboard(columns: Column[]): void {
+  clipboard = columns.map((col) => [...col]);
+}
+
+// Colunas do intervalo selecionado (ou a coluna do cursor, sem seleção).
+export function selectedColumns(state: EditorState): Column[] {
+  const range = selectionRange(state);
+  if (!range) return [];
+  return state.doc.staves[range.stave].columns.slice(range.from, range.to + 1).map((col) => [...col]);
+}
+
+function selectionRange(state: EditorState): Selection | null {
+  if (state.selection) {
+    const { stave, from, to } = state.selection;
+    return { stave, from: Math.min(from, to), to: Math.max(from, to) };
+  }
+  const stave = state.doc.staves[state.cursor.stave];
+  if (!stave || state.cursor.column >= stave.columns.length) return null;
+  return { stave: state.cursor.stave, from: state.cursor.column, to: state.cursor.column };
 }
 
 const withStaves = (doc: TabDocument, staves: Stave[]): TabDocument => ({ ...doc, staves });
@@ -41,7 +93,121 @@ export function reduce(state: EditorState, action: EditorAction, tuning: string[
 
   switch (action.type) {
     case "setCursor":
-      return { ...state, cursor: action.cursor, lastDigit: null };
+      return { ...state, cursor: action.cursor, lastDigit: null, selection: null };
+
+    case "clearSelection":
+      return state.selection ? { ...state, selection: null } : state;
+
+    case "extendSelection": {
+      const current = state.selection ?? { stave: cursor.stave, from: cursor.column, to: cursor.column };
+      const limit = doc.staves[current.stave].columns.length - 1;
+      const to = action.dir === "left" ? Math.max(0, current.to - 1) : Math.min(limit, current.to + 1);
+      return { ...state, selection: { ...current, to }, cursor: { ...cursor, column: to }, lastDigit: null };
+    }
+
+    case "selectTo": {
+      if (action.cursor.stave !== cursor.stave) {
+        return { ...state, cursor: action.cursor, selection: null };
+      }
+      const from = state.selection?.from ?? cursor.column;
+      return { ...state, selection: { stave: cursor.stave, from, to: action.cursor.column }, cursor: action.cursor };
+    }
+
+    case "copy": {
+      const columns = selectedColumns(state);
+      if (columns.length > 0) setClipboard(columns);
+      return state;
+    }
+
+    case "cut": {
+      const range = selectionRange(state);
+      const columns = selectedColumns(state);
+      if (!range || columns.length === 0) return state;
+      setClipboard(columns);
+      const remaining = doc.staves[range.stave].columns.filter((_, i) => i < range.from || i > range.to);
+      return {
+        ...state,
+        doc: replaceStave(doc, range.stave, remaining),
+        cursor: { ...cursor, stave: range.stave, column: Math.min(range.from, remaining.length) },
+        selection: null,
+        lastDigit: null,
+      };
+    }
+
+    case "paste": {
+      if (clipboard.length === 0) return state;
+      const columns = [...stave.columns];
+      const at = Math.min(cursor.column, columns.length);
+      columns.splice(at, 0, ...clipboard.map((col) => [...col]));
+      return {
+        ...state,
+        doc: replaceStave(doc, cursor.stave, columns),
+        cursor: { ...cursor, column: at + clipboard.length },
+        selection: null,
+        lastDigit: null,
+      };
+    }
+
+    case "duplicate": {
+      const range = selectionRange(state);
+      const columns = selectedColumns(state);
+      if (!range || columns.length === 0) return state;
+      const next = [...doc.staves[range.stave].columns];
+      next.splice(range.to + 1, 0, ...columns);
+      return {
+        ...state,
+        doc: replaceStave(doc, range.stave, next),
+        selection: { stave: range.stave, from: range.to + 1, to: range.to + columns.length },
+        cursor: { ...cursor, column: range.to + columns.length },
+        lastDigit: null,
+      };
+    }
+
+    case "insertColumn": {
+      const columns = [...stave.columns];
+      columns.splice(Math.min(cursor.column, columns.length), 0, emptyColumn());
+      return { ...state, doc: replaceStave(doc, cursor.stave, columns), selection: null, lastDigit: null };
+    }
+
+    case "appendStaves": {
+      if (action.staves.length === 0) return state;
+      // Um stave vazio no fim do documento não precisa sobrar.
+      const existing = doc.staves.filter((s, i) => i < doc.staves.length - 1 || s.columns.length > 0);
+      const staves = [...existing, ...action.staves];
+      return {
+        ...state,
+        doc: withStaves(doc, staves),
+        cursor: { stave: staves.length - 1, column: staves[staves.length - 1].columns.length, string: cursor.string },
+        selection: null,
+        lastDigit: null,
+      };
+    }
+
+    case "addStave": {
+      const staves = [...doc.staves, { columns: [] }];
+      return {
+        ...state,
+        doc: withStaves(doc, staves),
+        cursor: { stave: staves.length - 1, column: 0, string: cursor.string },
+        selection: null,
+        lastDigit: null,
+      };
+    }
+
+    case "deleteStave": {
+      if (doc.staves.length <= 1) {
+        return { ...state, doc: replaceStave(doc, action.stave, []), cursor: { stave: 0, column: 0, string: cursor.string }, selection: null };
+      }
+      const staves = doc.staves.filter((_, i) => i !== action.stave);
+      const staveIndex = Math.min(cursor.stave, staves.length - 1);
+      return {
+        ...state,
+        doc: withStaves(doc, staves),
+        cursor: { stave: staveIndex, column: 0, string: cursor.string },
+        selection: null,
+        lastDigit: null,
+      };
+    }
 
     case "move":
       return { ...state, cursor: move(doc, cursor, action.dir), lastDigit: null };
@@ -173,6 +339,7 @@ function typeDigit(state: EditorState, digit: string, now: number, tuning: strin
   );
 
   return {
+    ...next,
     doc: replaceStave(doc, cursor.stave, columns),
     cursor,
     lastDigit: { at: now, stave: cursor.stave, column: cursor.column, string: cursor.string },
@@ -198,8 +365,10 @@ function applyTechnique(state: EditorState, token: string): EditorState {
   }
 
   return {
+    ...state,
     doc: replaceStave(doc, cursor.stave, columns),
     cursor: { ...cursor, column: next },
+    selection: null,
     lastDigit: null,
   };
 }

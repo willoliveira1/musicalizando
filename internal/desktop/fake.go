@@ -5,6 +5,14 @@ type Fake struct {
 	ChosenDir  string
 	OpenedURLs []string
 	Restarted  bool
+	// SavePath é o caminho devolvido por SaveTextFile ("" simula cancelar).
+	SavePath   string
+	SavedTexts []SavedText
+}
+
+type SavedText struct {
+	Name    string
+	Content string
 }
 
 func (f *Fake) ChooseDirectory(title string) (string, error) {
@@ -19,4 +27,9 @@ func (f *Fake) OpenURL(url string) error {
 func (f *Fake) Restart() error {
 	f.Restarted = true
 	return nil
+}
+
+func (f *Fake) SaveTextFile(suggestedName, content string) (string, error) {
+	f.SavedTexts = append(f.SavedTexts, SavedText{Name: suggestedName, Content: content})
+	return f.SavePath, nil
 }
