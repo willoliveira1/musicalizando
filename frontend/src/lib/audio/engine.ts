@@ -1,4 +1,5 @@
 import { Soundfont } from "smplr";
+import { createFakeGuitarAudio } from "./fakeAudio";
 import { log } from "../../log";
 
 export type NoteEvent = {
@@ -82,6 +83,13 @@ class SmplrGuitarAudio implements GuitarAudio {
 let instance: GuitarAudio | null = null;
 
 export function getGuitarAudio(): GuitarAudio {
+  // Nos testes de interface o Vite roda em modo "e2e": áudio de mentira, que
+  // só registra o que seria tocado. Em produção esta condição é falsa e o
+  // código do falso nem entra no build.
+  if (import.meta.env.MODE === "e2e") {
+    instance ??= createFakeGuitarAudio();
+    return instance;
+  }
   instance ??= new SmplrGuitarAudio();
   return instance;
 }

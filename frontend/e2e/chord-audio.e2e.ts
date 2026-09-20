@@ -1,23 +1,40 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
-const SOUNDFONT = "/soundfonts/acoustic_guitar_steel-mp3.js";
+// Nos testes o áudio é de mentira (ver src/lib/audio/fakeAudio.ts): ele só
+// registra o que seria tocado. Que o som de verdade vem dentro do app é
+// conferido em app-check/audio.app.ts.
 const cards = (page: Page) => page.getByRole("region", { name: "Diagramas do acorde" }).locator(".mantine-Card-root");
+const scheduled = (page: Page) => page.evaluate(() => window.__agregaAudioEvents ?? []);
 
-test("tocar um acorde carrega o som que vem junto com o app", async ({ page }) => {
+test("tocar um acorde agenda as notas do shape", async ({ page }) => {
   await page.goto("/#/acordes");
   await expect(page.getByRole("heading", { name: "C", exact: true, level: 3 })).toBeVisible();
 
-  const request = page.waitForRequest((r) => r.url().includes(SOUNDFONT));
   await cards(page).first().getByRole("button", { name: "Tocar C" }).click();
 
-  // O arquivo vem da própria origem do app: nada é buscado na internet.
-  expect(new URL((await request).url()).origin).toBe(new URL(page.url()).origin);
+  // C maior x32010: cinco cordas soam, quase juntas (batida).
+  await expect.poll(async () => (await scheduled(page)).length).toBe(5);
+  const events = await scheduled(page);
+  expect(events.map((e) => e.midi)).toEqual([48, 52, 55, 60, 64]);
+  expect(events[1].time).toBeGreaterThan(events[0].time);
   await expect(page.getByText("Não foi possível carregar o som")).toHaveCount(0);
 });
 
+test("o arpejo espalha as notas no tempo", async ({ page }) => {
+  await page.goto("/#/acordes");
+  await page.getByLabel("Modo de tocar").getByText("Arpejo").click();
+
+  await cards(page).first().getByRole("button", { name: "Tocar C" }).click();
+
+  const events = await scheduled(page);
+  expect(events[1].time - events[0].time).toBeCloseTo(0.35, 2);
+});
+
 test("se o som não carregar, aparece o aviso e a tela continua", async ({ page }) => {
-  await page.route(`**${SOUNDFONT}`, (route) => route.abort());
+  await page.addInitScript(() => {
+    window.__agregaAudioFail = true;
+  });
   await page.goto("/#/acordes");
 
   await cards(page).first().getByRole("button", { name: "Tocar C" }).click();

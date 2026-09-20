@@ -6,13 +6,24 @@ import {
   Modal,
   NumberInput,
   Select,
+  Slider,
   Stack,
+  Switch,
   Text,
   TextInput,
   Tooltip,
 } from "@mantine/core";
 import { useDebouncedCallback, useDisclosure } from "@mantine/hooks";
-import { IconArrowLeft, IconCopy, IconDownload, IconFileImport, IconFileText, IconTrash } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconCopy,
+  IconDownload,
+  IconFileImport,
+  IconFileText,
+  IconPlayerPlay,
+  IconPlayerStop,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useDeleteTab, useTab, useUpdateTab, type Tab, type TabInput } from "../../api/tabs";
@@ -36,6 +47,7 @@ import { layoutStave, staveLines } from "../../lib/tab/render";
 import { renderTabText } from "../../lib/tab/render";
 import { log } from "../../log";
 import { ImportTabModal } from "./ImportTabModal";
+import { MAX_SPEED, MIN_SPEED, selectionRange, usePlayback } from "./usePlayback";
 import { TabEditor } from "./TabEditor";
 
 const SAVE_DELAY = 1000;
@@ -80,6 +92,15 @@ function Editor({ tab }: { tab: Tab }) {
     }
     rawDispatch(action);
   };
+  const playback = usePlayback({ doc: state.doc, tuning, bpm });
+  const selected = selectionRange(state.selection);
+
+  // Com um trecho selecionado, tocar toca só ele.
+  const playFrom = (from?: { stave: number; column: number }) =>
+    void playback.play(selected ?? (from ? { from } : undefined));
+
+  const togglePlay = () => (playback.playing ? playback.stop() : playFrom(state.cursor));
+
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [textOpen, text] = useDisclosure(false);
   const [importOpen, importModal] = useDisclosure(false);
@@ -223,7 +244,50 @@ function Editor({ tab }: { tab: Tab }) {
             </Group>
           )}
 
+          <Group gap="sm" align="center" wrap="wrap">
+            <Button
+              leftSection={<IconPlayerPlay size={16} />}
+              onClick={() => playFrom()}
+              disabled={playback.playing}
+            >
+              Tocar
+            </Button>
+            <Button variant="default" onClick={() => playFrom(state.cursor)} disabled={playback.playing}>
+              Tocar do cursor
+            </Button>
+            <Button
+              variant="default"
+              leftSection={<IconPlayerStop size={16} />}
+              onClick={playback.stop}
+              disabled={!playback.playing}
+            >
+              Parar
+            </Button>
+            <Switch
+              label="Repetir seleção"
+              disabled={!selected}
+              checked={playback.loop}
+              onChange={(e) => playback.setLoop(e.currentTarget.checked)}
+            />
+            <Stack gap={2} w={220}>
+              <Text size="xs" c="dimmed">
+                Velocidade: {bpm} BPM × {Math.round(playback.speed * 100)}% = {Math.round(bpm * playback.speed)}
+              </Text>
+              <Slider
+                aria-label="Velocidade"
+                thumbLabel="Velocidade"
+                min={MIN_SPEED * 100}
+                max={MAX_SPEED * 100}
+                step={5}
+                value={Math.round(playback.speed * 100)}
+                onChange={(value) => playback.setSpeed(value / 100)}
+                label={(value) => value + "%"}
+              />
+            </Stack>
+          </Group>
+
           <Text size="xs" c="dimmed">
+            Ctrl+Enter toca do cursor · Ctrl+Z desfaz · Ctrl+C/X/V copiam, recortam e colam · Shift+setas selecionam ·
             Setas movem · 0–9 escrevem a casa · h p b r v / \ aplicam técnicas · Espaço pausa · Backspace apaga ·
             Delete remove a coluna · Enter começa outro stave
           </Text>
@@ -231,7 +295,15 @@ function Editor({ tab }: { tab: Tab }) {
       }
       scrollLabel="Tablatura"
     >
-      <TabEditor doc={doc} cursor={state.cursor} selection={state.selection} tuning={tuning} onAction={dispatch} />
+      <TabEditor
+        doc={doc}
+        cursor={state.cursor}
+        selection={state.selection}
+        playingStep={playback.currentStep}
+        tuning={tuning}
+        onAction={dispatch}
+        onTogglePlay={togglePlay}
+      />
 
       <ImportTabModal opened={importOpen} onClose={importModal.close} onConfirm={(staves) => importStaves(staves)} />
 
