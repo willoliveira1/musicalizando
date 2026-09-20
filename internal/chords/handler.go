@@ -13,6 +13,11 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/chords/meta", h.meta)
+	mux.HandleFunc("GET /api/chords/favorites", h.favorites)
+	mux.HandleFunc("POST /api/chord-shapes", h.createShape)
+	mux.HandleFunc("PUT /api/chord-shapes/{id}", h.updateShape)
+	mux.HandleFunc("DELETE /api/chord-shapes/{id}", h.deleteShape)
+	mux.HandleFunc("PATCH /api/chord-shapes/{id}/favorite", h.setFavorite)
 	mux.HandleFunc("GET /api/chords", h.list)
 	mux.HandleFunc("GET /api/chords/{id}", h.get)
 }
@@ -63,4 +68,78 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, c)
+}
+
+func (h *Handler) favorites(w http.ResponseWriter, r *http.Request) {
+	items, err := h.svc.Favorites(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Handler) createShape(w http.ResponseWriter, r *http.Request) {
+	var in ShapeInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	chord, err := h.svc.CreateShape(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusCreated, chord)
+}
+
+func (h *Handler) updateShape(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in ShapeInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	chord, err := h.svc.UpdateShape(r.Context(), id, in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, chord)
+}
+
+func (h *Handler) deleteShape(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteShape(r.Context(), id); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteNoContent(w)
+}
+
+func (h *Handler) setFavorite(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in FavoriteInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	shape, err := h.svc.SetFavorite(r.Context(), id, in.IsFavorite)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, shape)
 }

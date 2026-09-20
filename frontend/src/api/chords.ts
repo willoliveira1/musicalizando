@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
 export type ChordShape = {
@@ -54,5 +54,50 @@ export function useChordSearch(q: string) {
       return data.items;
     },
     enabled: query.length >= 1,
+  });
+}
+
+export type ShapeInput = {
+  root: string;
+  suffix: string;
+  frets: number[];
+  fingers: number[];
+  barres: number[];
+};
+
+// Depois de mexer nos shapes, tudo o que lista acordes precisa ser relido.
+function useChordMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chords"] }),
+  });
+}
+
+export function useCreateShape() {
+  return useChordMutation((input: ShapeInput) => api.post<Chord>("/chord-shapes", input));
+}
+
+export function useUpdateShape() {
+  return useChordMutation(({ id, input }: { id: number; input: ShapeInput }) =>
+    api.put<Chord>(`/chord-shapes/${id}`, input),
+  );
+}
+
+export function useDeleteShape() {
+  return useChordMutation((id: number) => api.del(`/chord-shapes/${id}`));
+}
+
+export function useSetFavorite() {
+  return useChordMutation(({ id, isFavorite }: { id: number; isFavorite: boolean }) =>
+    api.patch<ChordShape>(`/chord-shapes/${id}/favorite`, { isFavorite }),
+  );
+}
+
+export function useFavorites(enabled: boolean) {
+  return useQuery({
+    queryKey: ["chords", "favorites"],
+    queryFn: async () => (await api.get<{ items: Chord[] }>("/chords/favorites")).items,
+    enabled,
   });
 }

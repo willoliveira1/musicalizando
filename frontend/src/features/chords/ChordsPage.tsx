@@ -1,25 +1,40 @@
 import {
   Autocomplete,
+  Button,
   Chip,
   Group,
   ScrollArea,
   SegmentedControl,
   Select,
+  Modal,
   SimpleGrid,
   Stack,
+  Switch,
+  Text,
   Title,
 } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
-import { IconSearch } from "@tabler/icons-react";
+import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
+import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useChord, useChordMeta, useChordSearch, type Chord } from "../../api/chords";
+import {
+  useChord,
+  useChordMeta,
+  useChordSearch,
+  useDeleteShape,
+  useFavorites,
+  useSetFavorite,
+  type Chord,
+  type ChordShape,
+} from "../../api/chords";
 import { useChordSpelling, useUpdateChordSpelling } from "../../api/settings";
 import { EmptyState } from "../../components/EmptyState";
+import { notifyError, notifySuccess } from "../../components/notify";
 import { Page } from "../../components/Page";
 import { displayChordName, displayNote, type Spelling } from "../../lib/chords/spelling";
 import { QueryState } from "../../components/QueryState";
 import { ChordShapeCard, type ViewMode } from "./ChordShapeCard";
+import { ShapeEditorModal } from "./ShapeEditorModal";
 
 const VIEW_MODE_KEY = "chords.viewMode";
 
@@ -56,11 +71,46 @@ export function ChordsPage() {
   const updateSpelling = useUpdateChordSpelling();
   const show = (name: string) => displayChordName(name, spelling);
   const [mode, setMode] = useViewMode();
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const favorites = useFavorites(favoritesOnly);
+
+  const [editorOpen, editor] = useDisclosure(false);
+  const [editing, setEditing] = useState<{ chord: Chord; shape: ChordShape } | null>(null);
+  const setFavorite = useSetFavorite();
+  const deleteShape = useDeleteShape();
+
+  const openNewShape = () => {
+    setEditing(null);
+    editor.open();
+  };
+  const openEdit = (chord: Chord) => (shape: ChordShape) => {
+    setEditing({ chord, shape });
+    editor.open();
+  };
+  const toggleFavorite = (shape: ChordShape) =>
+    setFavorite.mutate({ id: shape.id, isFavorite: !shape.isFavorite }, { onError: notifyError });
+  const [deleteTarget, setDeleteTarget] = useState<ChordShape | null>(null);
+
+  const cardProps = (c: Chord) => ({
+    chord: c,
+    mode,
+    spelling,
+    onToggleFavorite: toggleFavorite,
+    onEdit: openEdit(c),
+    onDelete: setDeleteTarget,
+  });
 
   return (
     <Page
       title="Acordes"
-      actions={<ChordSearch spelling={spelling} onSelect={(c) => select({ root: c.root, suffix: c.suffix })} />}
+      actions={
+        <Group gap="sm" wrap="nowrap">
+          <ChordSearch spelling={spelling} onSelect={(c) => select({ root: c.root, suffix: c.suffix })} />
+          <Button leftSection={<IconPlus size={16} />} onClick={openNewShape}>
+            Novo shape
+          </Button>
+        </Group>
+      }
       toolbar={
         <QueryState query={meta}>
           {(m) => (
@@ -107,8 +157,13 @@ export function ChordsPage() {
               </Group>
               <Group justify="space-between" align="flex-end" wrap="nowrap">
                 <Title order={3} fz={36} lh={1.1}>
-                  {chord.data ? show(chord.data.name) : " "}
+                  {favoritesOnly ? "Favoritos" : chord.data ? show(chord.data.name) : " "}
                 </Title>
+                <Switch
+                  label="Só favoritos"
+                  checked={favoritesOnly}
+                  onChange={(e) => setFavoritesOnly(e.currentTarget.checked)}
+                />
                 <SegmentedControl
                   aria-label="Modo de exibição"
                   size="xs"
@@ -126,19 +181,78 @@ export function ChordsPage() {
       }
       scrollLabel="Diagramas do acorde"
     >
-      <QueryState query={chord}>
-        {(c) =>
-          c && c.shapes && c.shapes.length > 0 ? (
-            <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }}>
-              {c.shapes.map((shape, i) => (
-                <ChordShapeCard key={shape.id} chord={c} shape={shape} position={i + 1} mode={mode} spelling={spelling} />
-              ))}
-            </SimpleGrid>
-          ) : (
-            <EmptyState title="Acorde não encontrado" description="Escolha outra tônica ou outro tipo." />
-          )
-        }
-      </QueryState>
+      {favoritesOnly ? (
+        <QueryState query={favorites}>
+          {(items) =>
+            items.length > 0 ? (
+              <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }}>
+                {items.flatMap((c) =>
+                  (c.shapes ?? []).map((shape, i) => (
+                    <ChordShapeCard key={shape.id} {...cardProps(c)} shape={shape} position={i + 1} showChordName />
+                  )),
+                )}
+              </SimpleGrid>
+            ) : (
+              <EmptyState
+                title="Nenhum favorito ainda"
+                description="Use a estrela nos diagramas para guardar os que você mais usa."
+              />
+            )
+          }
+        </QueryState>
+      ) : (
+        <QueryState query={chord}>
+          {(c) =>
+            c && c.shapes && c.shapes.length > 0 ? (
+              <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }}>
+                {c.shapes.map((shape, i) => (
+                  <ChordShapeCard key={shape.id} {...cardProps(c)} shape={shape} position={i + 1} />
+                ))}
+              </SimpleGrid>
+            ) : (
+              <EmptyState title="Acorde não encontrado" description="Escolha outra tônica ou outro tipo." />
+            )
+          }
+        </QueryState>
+      )}
+
+      <Modal opened={deleteTarget !== null} onClose={() => setDeleteTarget(null)} title="Excluir shape">
+        <Stack>
+          <Text size="sm">Excluir este shape? Essa ação não pode ser desfeita.</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setDeleteTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              color="red"
+              loading={deleteShape.isPending}
+              onClick={() => {
+                if (!deleteTarget) return;
+                deleteShape.mutate(deleteTarget.id, {
+                  onSuccess: () => {
+                    notifySuccess("Shape excluído");
+                    setDeleteTarget(null);
+                  },
+                  onError: notifyError,
+                });
+              }}
+            >
+              Excluir
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <ShapeEditorModal
+        opened={editorOpen}
+        onClose={editor.close}
+        spelling={spelling}
+        editing={editing}
+        onSaved={(saved) => {
+          setFavoritesOnly(false);
+          select({ root: saved.root, suffix: saved.suffix });
+        }}
+      />
     </Page>
   );
 }

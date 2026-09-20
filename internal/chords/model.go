@@ -28,3 +28,16 @@ type Meta struct {
 	Roots    []string     `json:"roots"`
 	Suffixes []SuffixMeta `json:"suffixes"`
 }
+
+// ShapeInput é o corpo de criação/edição de um shape próprio.
+type ShapeInput struct {
+	Root    string `json:"root"`
+	Suffix  string `json:"suffix"`
+	Frets   []int  `json:"frets"`
+	Fingers []int  `json:"fingers"`
+	Barres  []int  `json:"barres"`
+}
+
+type FavoriteInput struct {
+	IsFavorite bool `json:"isFavorite"`
+}

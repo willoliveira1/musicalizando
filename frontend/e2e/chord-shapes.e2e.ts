@@ -1,0 +1,76 @@
+import type { APIRequestContext, Page } from "@playwright/test";
+import { test, expect, TEST_SERVER } from "./fixtures";
+
+// Am7 na forma x02010, montada clicando no diagrama.
+async function drawAm7(page: Page) {
+  await page.getByRole("button", { name: "Novo shape" }).click();
+  const editor = page.getByRole("dialog", { name: "Novo shape" });
+  await editor.getByRole("button", { name: "6ª corda: solta/abafada" }).click();
+  await editor.getByRole("button", { name: "4ª corda, casa 2", exact: true }).click();
+  await editor.getByRole("button", { name: "2ª corda, casa 1", exact: true }).click();
+  return editor;
+}
+
+const cards = (page: Page) => page.getByRole("region", { name: "Diagramas do acorde" }).locator(".mantine-Card-root");
+
+test("criar um shape clicando no diagrama, com sugestão do nome", async ({ page }) => {
+  await page.goto("/#/acordes");
+  const editor = await drawAm7(page);
+
+  await expect(editor.getByText(/^Parece: Am7/)).toBeVisible();
+  await expect(editor.getByText(/^Parece:/)).toContainText("C6");
+
+  await editor.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByText("Shape salvo")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Am7", exact: true, level: 3 })).toBeVisible();
+  await expect(cards(page).filter({ hasText: "Meu" })).toHaveCount(1);
+});
+
+test("editar e excluir o próprio shape", async ({ page, request }) => {
+  await page.goto("/#/acordes");
+  const editor = await drawAm7(page);
+  await editor.getByRole("button", { name: "Salvar" }).click();
+  const own = cards(page).filter({ hasText: "Meu" });
+  await expect(own).toHaveCount(1);
+
+  await own.getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar shape" });
+  await edit.getByRole("button", { name: "1ª corda, casa 3", exact: true }).click();
+  await edit.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Shape atualizado")).toBeVisible();
+
+  const saved = await frets(request, "A", "m7");
+  expect(saved).toContainEqual([-1, 0, 2, 0, 1, 3]);
+
+  await own.getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
+  await page.getByRole("dialog", { name: "Excluir shape" }).getByRole("button", { name: "Excluir" }).click();
+
+  await expect(page.getByText("Shape excluído")).toBeVisible();
+  await expect(cards(page).filter({ hasText: "Meu" })).toHaveCount(0);
+});
+
+test("favoritar um shape e ver em Só favoritos", async ({ page }) => {
+  await page.goto("/#/acordes");
+  await expect(page.getByRole("heading", { name: "C", exact: true, level: 3 })).toBeVisible();
+
+  await cards(page).first().getByRole("button", { name: "Favoritar C" }).click();
+  await page.getByRole("switch", { name: "Só favoritos" }).click();
+
+  await expect(page.getByRole("heading", { name: "Favoritos", level: 3 })).toBeVisible();
+  const favorite = cards(page).first();
+  await expect(favorite.locator("p", { hasText: /^C$/ })).toBeVisible(); // nome do acorde acima do diagrama
+  await expect(favorite.getByRole("img", { name: "C" })).toBeVisible();
+
+  await favorite.getByRole("button", { name: "Remover dos favoritos C" }).click();
+  await expect(page.getByText("Nenhum favorito ainda")).toBeVisible();
+});
+
+async function frets(request: APIRequestContext, root: string, suffix: string): Promise<number[][]> {
+  const res = await request.get(`${TEST_SERVER}/api/chords?root=${encodeURIComponent(root)}&suffix=${suffix}`);
+  expect(res.ok()).toBeTruthy();
+  const body = (await res.json()) as { items: { shapes: { frets: number[] }[] }[] };
+  return body.items[0].shapes.map((s) => s.frets);
+}

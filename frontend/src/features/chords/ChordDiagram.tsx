@@ -9,7 +9,14 @@ type ChordDiagramProps = {
   title?: string;
   bottomRows?: string[][]; // linhas de texto sob as cordas (notas, intervalos)
   highlightRoot?: boolean[]; // corda a corda: tônica em vermelho
+  start?: number; // força a primeira casa mostrada (editor)
+  editable?: boolean; // áreas clicáveis nas casas e no topo de cada corda
+  onCellClick?: (stringIndex: number, fret: number) => void;
+  onTopClick?: (stringIndex: number) => void;
 };
+
+// "6ª corda" para o índice 0 (a 6ª é a mais grave, à esquerda).
+const stringLabel = (index: number) => `${6 - index}ª corda`;
 
 // Geometria do tamanho md; sm e lg só mudam a escala (viewBox fixo).
 const STRING_GAP = 22;
@@ -41,8 +48,15 @@ export function ChordDiagram({
   title,
   bottomRows = [],
   highlightRoot = [],
+  start: startProp,
+  editable = false,
+  onCellClick,
+  onTopClick,
 }: ChordDiagramProps) {
-  const { start, rows } = diagramWindow(frets);
+  const auto = diagramWindow(frets);
+  const start = startProp ?? auto.start;
+  const maxFret = Math.max(start, ...frets);
+  const rows = Math.max(5, maxFret - start + 1);
   const spans = barreSpans(frets, barres);
 
   const width = LEFT + STRING_GAP * (frets.length - 1) + RIGHT;
@@ -140,6 +154,43 @@ export function ChordDiagram({
           </g>
         ) : null,
       )}
+      {/* Áreas clicáveis do editor: o topo de cada corda e cada casa. */}
+      {editable &&
+        frets.map((_, i) => (
+          <rect
+            key={`top${i}`}
+            role="button"
+            aria-label={`${stringLabel(i)}: solta/abafada`}
+            x={x(i) - STRING_GAP / 2}
+            y={0}
+            width={STRING_GAP}
+            height={TOP}
+            fill="transparent"
+            style={{ cursor: "pointer" }}
+            onClick={() => onTopClick?.(i)}
+          />
+        ))}
+      {editable &&
+        frets.map((_, i) =>
+          Array.from({ length: rows }, (_, line) => {
+            const fret = start + line;
+            return (
+              <rect
+                key={`cell${i}-${fret}`}
+                role="button"
+                aria-label={`${stringLabel(i)}, casa ${fret}`}
+                x={x(i) - STRING_GAP / 2}
+                y={fretY(line)}
+                width={STRING_GAP}
+                height={FRET_HEIGHT}
+                fill="transparent"
+                style={{ cursor: "pointer" }}
+                onClick={() => onCellClick?.(i, fret)}
+              />
+            );
+          }),
+        )}
+
       {/* Notas e intervalos sob cada corda; a 2ª linha fica mais fraca. */}
       {bottomRows.map((row, line) =>
         row.map((label, i) =>

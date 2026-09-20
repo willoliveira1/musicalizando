@@ -56,13 +56,8 @@ func (r *Repository) shapes(ctx context.Context, chordID int64) ([]Shape, error)
 		if err := rows.Scan(&s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite); err != nil {
 			return nil, err
 		}
-		for _, f := range []struct {
-			raw string
-			dst *[]int
-		}{{frets, &s.Frets}, {fingers, &s.Fingers}, {barres, &s.Barres}} {
-			if err := json.Unmarshal([]byte(f.raw), f.dst); err != nil {
-				return nil, err
-			}
+		if err := decodeShapeJSON(&s, frets, fingers, barres); err != nil {
+			return nil, err
 		}
 		shapes = append(shapes, s)
 	}
@@ -94,6 +89,144 @@ func (r *Repository) Search(ctx context.Context, prefix string, limit int) ([]Ch
 	return items, rows.Err()
 }
 
+func decodeShapeJSON(s *Shape, frets, fingers, barres string) error {
+	for _, f := range []struct {
+		raw string
+		dst *[]int
+	}{{frets, &s.Frets}, {fingers, &s.Fingers}, {barres, &s.Barres}} {
+		if err := json.Unmarshal([]byte(f.raw), f.dst); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+// ShapeRow são os dados de um shape para as regras de edição.
+type ShapeRow struct {
+	ID       int64
+	ChordID  int64
+	IsCustom bool
+}
+
+// ShapeByID devolve o shape, ou nil se não existir.
+func (r *Repository) ShapeByID(ctx context.Context, id int64) (*ShapeRow, error) {
+	var row ShapeRow
+	err := r.db.QueryRowContext(ctx, `SELECT id, chord_id, is_custom FROM chord_shapes WHERE id = ?`, id).
+		Scan(&row.ID, &row.ChordID, &row.IsCustom)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// CreateShape grava um shape próprio, criando o acorde se ele ainda não
+// existir. Devolve o id do acorde.
+func (r *Repository) CreateShape(ctx context.Context, root, suffix string, frets, fingers, barres []int) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	var chordID int64
+	err = tx.QueryRowContext(ctx, `SELECT id FROM chords WHERE root = ? AND suffix = ?`, root, suffix).Scan(&chordID)
+	if errors.Is(err, sql.ErrNoRows) {
+		name := DisplayName(root, suffix)
+		res, insErr := tx.ExecContext(ctx, `
+			INSERT INTO chords (root, suffix, name, search_name) VALUES (?, ?, ?, ?)
+		`, root, suffix, name, strings.ToLower(name))
+		if insErr != nil {
+			return 0, insErr
+		}
+		if chordID, err = res.LastInsertId(); err != nil {
+			return 0, err
+		}
+	} else if err != nil {
+		return 0, err
+	}
+
+	var position int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(position), -1) + 1 FROM chord_shapes WHERE chord_id = ?
+	`, chordID).Scan(&position); err != nil {
+		return 0, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, is_custom)
+		VALUES (?, ?, ?, ?, ?, 1)
+	`, chordID, toJSON(frets), toJSON(fingers), toJSON(barres), position); err != nil {
+		return 0, err
+	}
+
+	return chordID, tx.Commit()
+}
+
+func (r *Repository) UpdateShape(ctx context.Context, id int64, frets, fingers, barres []int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ? WHERE id = ?
+	`, toJSON(frets), toJSON(fingers), toJSON(barres), id)
+	return err
+}
+
+func (r *Repository) DeleteShape(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM chord_shapes WHERE id = ?`, id)
+	return err
+}
+
+func (r *Repository) SetFavorite(ctx context.Context, id int64, favorite bool) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE chord_shapes SET is_favorite = ? WHERE id = ?`, favorite, id)
+	return err
+}
+
+// Favorites devolve os acordes que têm shapes favoritos, cada um só com esses
+// shapes, em ordem de nome.
+func (r *Repository) Favorites(ctx context.Context) ([]Chord, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT c.id, c.root, c.suffix, c.name,
+		       s.id, s.frets, s.fingers, s.barres, s.is_custom, s.is_favorite
+		FROM chords c
+		JOIN chord_shapes s ON s.chord_id = c.id
+		WHERE s.is_favorite = 1
+		ORDER BY c.name, s.position, s.id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []Chord{}
+	for rows.Next() {
+		var c Chord
+		var s Shape
+		var frets, fingers, barres string
+		if err := rows.Scan(&c.ID, &c.Root, &c.Suffix, &c.Name, &s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite); err != nil {
+			return nil, err
+		}
+		if err := decodeShapeJSON(&s, frets, fingers, barres); err != nil {
+			return nil, err
+		}
+		if len(items) > 0 && items[len(items)-1].ID == c.ID {
+			items[len(items)-1].Shapes = append(items[len(items)-1].Shapes, s)
+			continue
+		}
+		c.Shapes = []Shape{s}
+		items = append(items, c)
+	}
+	return items, rows.Err()
+}
+
+func toJSON(v []int) string {
+	if v == nil {
+		v = []int{}
+	}
+	data, _ := json.Marshal(v)
+	return string(data)
 }
