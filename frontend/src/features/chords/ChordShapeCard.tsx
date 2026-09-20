@@ -1,5 +1,5 @@
 import { ActionIcon, Badge, Card, Group, Menu, Stack, Text } from "@mantine/core";
-import { IconDotsVertical, IconPencil, IconStar, IconStarFilled, IconTrash } from "@tabler/icons-react";
+import { IconDotsVertical, IconPencil, IconPlayerPlay, IconStar, IconStarFilled, IconTrash } from "@tabler/icons-react";
 import type { Chord, ChordShape } from "../../api/chords";
 import { analyzeShape } from "../../lib/chords/analyze";
 import { displayChordName, type Spelling } from "../../lib/chords/spelling";
@@ -17,6 +17,8 @@ type ChordShapeCardProps = {
   onToggleFavorite: (shape: ChordShape) => void;
   onEdit: (shape: ChordShape) => void;
   onDelete: (shape: ChordShape) => void;
+  onPlay: (shape: ChordShape) => void;
+  playLoading?: boolean;
 };
 
 // Um shape do acorde: só o diagrama, ou o diagrama com as notas e os
@@ -31,6 +33,8 @@ export function ChordShapeCard({
   onToggleFavorite,
   onEdit,
   onDelete,
+  onPlay,
+  playLoading = false,
 }: ChordShapeCardProps) {
   const name = displayChordName(chord.name, spelling);
   const analysis = mode === "combined" ? analyzeShape(shape.frets, chord.root, chord.suffix, spelling) : null;
@@ -52,6 +56,15 @@ export function ChordShapeCard({
             )}
           </Group>
           <Group gap={0} wrap="nowrap">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={`Tocar ${name}`}
+              loading={playLoading}
+              onClick={() => onPlay(shape)}
+            >
+              <IconPlayerPlay size={16} />
+            </ActionIcon>
             <ActionIcon
               variant="subtle"
               color={shape.isFavorite ? "yellow" : "gray"}

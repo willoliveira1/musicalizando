@@ -1,4 +1,5 @@
-import { Button, Group, Modal, NumberInput, Select, Stack, Text } from "@mantine/core";
+import { ActionIcon, Button, Group, Modal, NumberInput, Select, Stack, Text } from "@mantine/core";
+import { IconPlayerPlay } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import {
   useChordMeta,
@@ -14,13 +15,16 @@ import { analyzeShape } from "../../lib/chords/analyze";
 import { detectChord } from "../../lib/chords/detect";
 import { diagramWindow } from "../../lib/chords/diagram";
 import { displayChordName, displayNote, type Spelling } from "../../lib/chords/spelling";
+import type { PlayMode } from "../../lib/audio/chordEvents";
 import { log } from "../../log";
 import { ChordDiagram } from "./ChordDiagram";
+import { usePlayChord } from "./usePlayChord";
 
 type ShapeEditorModalProps = {
   opened: boolean;
   onClose: () => void;
   spelling: Spelling;
+  playMode: PlayMode;
   // Edição: o acorde e o shape que estão sendo alterados.
   editing?: { chord: Chord; shape: ChordShape } | null;
   onSaved: (chord: Chord) => void;
@@ -36,7 +40,7 @@ const FINGER_OPTIONS = [
   { value: "4", label: "4" },
 ];
 
-export function ShapeEditorModal({ opened, onClose, spelling, editing = null, onSaved }: ShapeEditorModalProps) {
+export function ShapeEditorModal({ opened, onClose, spelling, playMode, editing = null, onSaved }: ShapeEditorModalProps) {
   const meta = useChordMeta();
 
   return (
@@ -46,6 +50,7 @@ export function ShapeEditorModal({ opened, onClose, spelling, editing = null, on
           key={editing?.shape.id ?? "novo"}
           meta={meta.data}
           spelling={spelling}
+          playMode={playMode}
           editing={editing}
           onClose={onClose}
           onSaved={onSaved}
@@ -58,12 +63,14 @@ export function ShapeEditorModal({ opened, onClose, spelling, editing = null, on
 function ShapeEditorForm({
   meta,
   spelling,
+  playMode,
   editing,
   onClose,
   onSaved,
 }: {
   meta: ChordMeta;
   spelling: Spelling;
+  playMode: PlayMode;
   editing: { chord: Chord; shape: ChordShape } | null;
   onClose: () => void;
   onSaved: (chord: Chord) => void;
@@ -93,6 +100,7 @@ function ShapeEditorForm({
   const saving = createShape.isPending || updateShape.isPending;
 
   const analysis = analyzeShape(frets, root, suffix, spelling);
+  const { play, loading: playLoading } = usePlayChord();
   const barreOptions = [...new Set(frets.filter((f) => f > 0))].sort((a, b) => a - b);
 
   // Clique numa casa: liga, ou desliga se a corda já estava ali.
@@ -146,7 +154,17 @@ function ShapeEditorForm({
             bottomRows={[analysis.strings.map((s) => s?.note ?? ""), analysis.strings.map((s) => s?.interval ?? "")]}
             highlightRoot={analysis.strings.map((s) => s?.interval === "1")}
           />
-          <Text size="sm">Notas: {analysis.chordNotes.join(" · ") || "—"}</Text>
+          <Group gap="xs">
+            <ActionIcon
+              variant="light"
+              aria-label="Tocar shape"
+              loading={playLoading}
+              onClick={() => void play(frets, playMode)}
+            >
+              <IconPlayerPlay size={16} />
+            </ActionIcon>
+            <Text size="sm">Notas: {analysis.chordNotes.join(" · ") || "—"}</Text>
+          </Group>
         </Stack>
 
         <Stack gap="sm" style={{ flex: 1 }}>

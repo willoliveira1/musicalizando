@@ -15,7 +15,7 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   useChord,
@@ -35,8 +35,12 @@ import { displayChordName, displayNote, type Spelling } from "../../lib/chords/s
 import { QueryState } from "../../components/QueryState";
 import { ChordShapeCard, type ViewMode } from "./ChordShapeCard";
 import { ShapeEditorModal } from "./ShapeEditorModal";
+import { useStoredChoice } from "./useStoredChoice";
+import { usePlayChord } from "./usePlayChord";
+import type { PlayMode } from "../../lib/audio/chordEvents";
 
 const VIEW_MODE_KEY = "chords.viewMode";
+const PLAY_MODE_KEY = "chords.playMode";
 
 const DEFAULT_ROOT = "C";
 const DEFAULT_SUFFIX = "major";
@@ -70,7 +74,9 @@ export function ChordsPage() {
   const spelling: Spelling = spellingQuery.data?.spelling ?? "sharp";
   const updateSpelling = useUpdateChordSpelling();
   const show = (name: string) => displayChordName(name, spelling);
-  const [mode, setMode] = useViewMode();
+  const [mode, setMode] = useStoredChoice<ViewMode>(VIEW_MODE_KEY, "diagram", ["diagram", "combined"]);
+  const [playMode, setPlayMode] = useStoredChoice<PlayMode>(PLAY_MODE_KEY, "strum", ["strum", "arpeggio"]);
+  const { play, loading: playLoading } = usePlayChord();
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const favorites = useFavorites(favoritesOnly);
 
@@ -98,6 +104,8 @@ export function ChordsPage() {
     onToggleFavorite: toggleFavorite,
     onEdit: openEdit(c),
     onDelete: setDeleteTarget,
+    onPlay: (shape: ChordShape) => void play(shape.frets, playMode),
+    playLoading,
   });
 
   return (
@@ -159,6 +167,16 @@ export function ChordsPage() {
                 <Title order={3} fz={36} lh={1.1}>
                   {favoritesOnly ? "Favoritos" : chord.data ? show(chord.data.name) : " "}
                 </Title>
+                <SegmentedControl
+                  aria-label="Modo de tocar"
+                  size="xs"
+                  data={[
+                    { value: "strum", label: "Batida" },
+                    { value: "arpeggio", label: "Arpejo" },
+                  ]}
+                  value={playMode}
+                  onChange={(value) => setPlayMode(value as PlayMode)}
+                />
                 <Switch
                   label="Só favoritos"
                   checked={favoritesOnly}
@@ -247,6 +265,7 @@ export function ChordsPage() {
         opened={editorOpen}
         onClose={editor.close}
         spelling={spelling}
+        playMode={playMode}
         editing={editing}
         onSaved={(saved) => {
           setFavoritesOnly(false);
@@ -255,35 +274,6 @@ export function ChordsPage() {
       />
     </Page>
   );
-}
-
-// O modo de exibição é só desta máquina: fica no navegador embutido, não no
-// banco (o localStorage pode falhar em janela restrita, daí o try/catch).
-function useViewMode(): [ViewMode, (mode: ViewMode) => void] {
-  const [mode, setMode] = useState<ViewMode>("diagram");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(VIEW_MODE_KEY);
-      if (saved === "diagram" || saved === "combined") {
-        setMode(saved);
-      }
-    } catch {
-      // sem localStorage: fica no padrão
-    }
-  }, []);
-
-  return [
-    mode,
-    (next: ViewMode) => {
-      setMode(next);
-      try {
-        localStorage.setItem(VIEW_MODE_KEY, next);
-      } catch {
-        // sem localStorage: vale só nesta sessão
-      }
-    },
-  ];
 }
 
 // Busca pelo nome, com equivalência enarmônica feita no backend ("Db7" → C#7).
