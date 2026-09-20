@@ -1,0 +1,30 @@
+// Package chords é o dicionário de acordes: dados do chords-db carregados no
+// banco na primeira execução, com casas sempre absolutas.
+package chords
+
+type Shape struct {
+	ID         int64 `json:"id"`
+	Frets      []int `json:"frets"`   // 6 casas absolutas, índice 0 = 6ª corda; -1 = abafada, 0 = solta
+	Fingers    []int `json:"fingers"` // 0..4 (0 = sem dedo)
+	Barres     []int `json:"barres"`  // casas absolutas com pestana
+	IsCustom   bool  `json:"isCustom"`
+	IsFavorite bool  `json:"isFavorite"`
+}
+
+type Chord struct {
+	ID     int64   `json:"id"`
+	Root   string  `json:"root"`
+	Suffix string  `json:"suffix"`
+	Name   string  `json:"name"`
+	Shapes []Shape `json:"shapes,omitempty"`
+}
+
+type SuffixMeta struct {
+	Suffix string `json:"suffix"`
+	Label  string `json:"label"`
+}
+
+type Meta struct {
+	Roots    []string     `json:"roots"`
+	Suffixes []SuffixMeta `json:"suffixes"`
+}

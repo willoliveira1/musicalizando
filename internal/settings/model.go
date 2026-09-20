@@ -6,6 +6,12 @@ type TabLimits struct {
 	MaxLoaded int  `json:"maxLoaded"`
 }
 
+// ChordSpelling diz como os nomes de acordes aparecem na tela: com sustenido
+// (padrão, igual aos dados) ou com bemol. Só muda a exibição.
+type ChordSpelling struct {
+	Spelling string `json:"spelling"` // "sharp" | "flat"
+}
+
 // UIState é o estado da área de trabalho que sobrevive ao reiniciar o app.
 type UIState struct {
 	SidebarCollapsed bool      `json:"sidebarCollapsed"`

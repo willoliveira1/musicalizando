@@ -1,0 +1,58 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { api } from "./client";
+
+export type ChordShape = {
+  id: number;
+  frets: number[]; // casas absolutas, índice 0 = 6ª corda; -1 = abafada, 0 = solta
+  fingers: number[];
+  barres: number[];
+  isCustom: boolean;
+  isFavorite: boolean;
+};
+
+export type Chord = {
+  id: number;
+  root: string;
+  suffix: string;
+  name: string;
+  shapes?: ChordShape[]; // ausente nos resultados da busca
+};
+
+export type ChordMeta = {
+  roots: string[];
+  suffixes: { suffix: string; label: string }[];
+};
+
+export function useChordMeta() {
+  return useQuery({
+    queryKey: ["chords", "meta"],
+    queryFn: () => api.get<ChordMeta>("/chords/meta"),
+    staleTime: Infinity,
+  });
+}
+
+// O acorde com os shapes, ou null se a combinação não existir.
+export function useChord(root: string, suffix: string) {
+  return useQuery({
+    queryKey: ["chords", "by-name", root, suffix],
+    queryFn: async () => {
+      const params = new URLSearchParams({ root, suffix });
+      const data = await api.get<{ items: Chord[] }>(`/chords?${params}`);
+      return data.items[0] ?? null;
+    },
+    // Mantém o acorde anterior na tela enquanto o novo carrega (sem piscar).
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useChordSearch(q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: ["chords", "search", query],
+    queryFn: async () => {
+      const data = await api.get<{ items: Chord[] }>(`/chords?q=${encodeURIComponent(query)}`);
+      return data.items;
+    },
+    enabled: query.length >= 1,
+  });
+}

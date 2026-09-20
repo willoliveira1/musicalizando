@@ -234,3 +234,35 @@ func TestUIStateInvalidStoredValueReturnsEmpty(t *testing.T) {
 		})
 	}
 }
+
+func TestChordSpelling(t *testing.T) {
+	env := newTestEnv(t)
+
+	rec := env.do(t, http.MethodGet, "/api/settings/chords", nil)
+	if got := rec.Body.String(); rec.Code != http.StatusOK || got != "{\"spelling\":\"sharp\"}\n" {
+		t.Fatalf("padrão: status %d, corpo %s", rec.Code, got)
+	}
+
+	if rec := env.do(t, http.MethodPut, "/api/settings/chords", ChordSpelling{Spelling: "flat"}); rec.Code != http.StatusOK {
+		t.Fatalf("PUT flat: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/chords", nil).Body.String(); got != "{\"spelling\":\"flat\"}\n" {
+		t.Errorf("depois do PUT: %s", got)
+	}
+
+	rec = env.do(t, http.MethodPut, "/api/settings/chords", map[string]string{"spelling": "bemol"})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("valor inválido: status %d", rec.Code)
+	}
+	if _, ok := decode[errorResponse](t, rec).Error.Fields["spelling"]; !ok {
+		t.Errorf("erro esperado no campo spelling: %s", rec.Body.String())
+	}
+
+	// Valor estragado no banco: volta ao padrão em vez de dar erro.
+	if err := env.store.Set(context.Background(), "chords.spelling", "xxx"); err != nil {
+		t.Fatal(err)
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/chords", nil).Body.String(); got != "{\"spelling\":\"sharp\"}\n" {
+		t.Errorf("valor inválido no banco: %s", got)
+	}
+}

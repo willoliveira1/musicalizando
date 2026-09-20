@@ -19,6 +19,7 @@ const (
 	keyMaxOpen   = "tabs.max_open"
 	keyMaxLoaded = "tabs.max_loaded"
 	keyUIState   = "ui.state"
+	keySpelling  = "chords.spelling"
 	unlimited    = "unlimited"
 
 	DefaultMaxOpen   = 10
@@ -28,11 +29,42 @@ const (
 	// Trava de segurança para o estado salvo, mesmo com "Sem limite".
 	maxSavedTabs = 200
 	maxTitleLen  = 300
+
+	SpellingSharp   = "sharp"
+	SpellingFlat    = "flat"
+	DefaultSpelling = SpellingSharp
 )
 
 type Service struct{ store *Store }
 
 func NewService(store *Store) *Service { return &Service{store: store} }
+
+// ChordSpelling devolve a grafia escolhida; sem valor salvo (ou com valor
+// inválido no banco), devolve sustenido.
+func (s *Service) ChordSpelling(ctx context.Context) (ChordSpelling, error) {
+	raw, ok, err := s.store.Get(ctx, keySpelling)
+	if err != nil {
+		return ChordSpelling{}, err
+	}
+	if !ok {
+		return ChordSpelling{Spelling: DefaultSpelling}, nil
+	}
+	if raw != SpellingSharp && raw != SpellingFlat {
+		slog.Warn("valor inválido em settings", "key", keySpelling, "value", raw)
+		return ChordSpelling{Spelling: DefaultSpelling}, nil
+	}
+	return ChordSpelling{Spelling: raw}, nil
+}
+
+func (s *Service) SetChordSpelling(ctx context.Context, in ChordSpelling) (ChordSpelling, error) {
+	if in.Spelling != SpellingSharp && in.Spelling != SpellingFlat {
+		return ChordSpelling{}, apperr.Validation(map[string]string{"spelling": "Use sharp ou flat"})
+	}
+	if err := s.store.Set(ctx, keySpelling, in.Spelling); err != nil {
+		return ChordSpelling{}, err
+	}
+	return in, nil
+}
 
 func (s *Service) TabLimits(ctx context.Context) (TabLimits, error) {
 	maxOpen := DefaultMaxOpen

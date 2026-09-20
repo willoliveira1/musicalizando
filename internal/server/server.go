@@ -4,11 +4,13 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 
 	"agrega-musicas/internal/api"
 	"agrega-musicas/internal/backup"
+	"agrega-musicas/internal/chords"
 	"agrega-musicas/internal/clientlog"
 	"agrega-musicas/internal/desktop"
 	"agrega-musicas/internal/linkinfo"
@@ -39,7 +41,17 @@ func New(d Deps) (*Server, error) {
 	settingsHandler := settings.NewHandler(settings.NewService(st))
 	clientLogHandler := clientlog.NewHandler(clientlog.NewService(nil))
 
-	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler)
+	// Carrega o chords-db na primeira execução (e em cada banco novo dos testes).
+	if err := chords.Seed(context.Background(), d.DB); err != nil {
+		return nil, err
+	}
+	chordsSvc, err := chords.NewService(chords.NewRepository(d.DB))
+	if err != nil {
+		return nil, err
+	}
+	chordsHandler := chords.NewHandler(chordsSvc)
+
+	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }
