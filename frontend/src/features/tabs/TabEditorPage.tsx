@@ -1,0 +1,273 @@
+import {
+  ActionIcon,
+  Button,
+  Code,
+  Group,
+  Modal,
+  NumberInput,
+  Select,
+  Stack,
+  Text,
+  TextInput,
+  Tooltip,
+} from "@mantine/core";
+import { useDebouncedCallback, useDisclosure } from "@mantine/hooks";
+import { IconArrowLeft, IconCopy, IconFileText, IconTrash } from "@tabler/icons-react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { useDeleteTab, useTab, useUpdateTab, type Tab, type TabInput } from "../../api/tabs";
+import { Page } from "../../components/Page";
+import { QueryState } from "../../components/QueryState";
+import { notifyError, notifySuccess } from "../../components/notify";
+import { formatDateTime } from "../../lib/format";
+import {
+  CUSTOM_TUNING_ID,
+  TUNING_PRESETS,
+  isValidTuningNote,
+  tuningLabel,
+  tuningPreset,
+} from "../../lib/music/tunings";
+import { initialState, reduce, type EditorAction } from "../../lib/tab/editor";
+import { renderTabText } from "../../lib/tab/render";
+import { log } from "../../log";
+import { TabEditor } from "./TabEditor";
+
+const SAVE_DELAY = 1000;
+
+export function TabEditorPage() {
+  const { id } = useParams();
+  const tabId = Number(id);
+  const query = useTab(tabId);
+
+  return (
+    <QueryState query={query}>{(tab) => <Editor key={tab.id} tab={tab} />}</QueryState>
+  );
+}
+
+type SaveState = { status: "idle" | "saving" | "saved" | "error"; at?: string };
+
+function Editor({ tab }: { tab: Tab }) {
+  const navigate = useNavigate();
+  const updateTab = useUpdateTab();
+  const deleteTab = useDeleteTab();
+
+  const [title, setTitle] = useState(tab.title);
+  const [tuning, setTuning] = useState(tab.tuning);
+  const [tuningName, setTuningName] = useState(tab.tuningName);
+  const [bpm, setBpm] = useState(tab.bpm);
+  const [state, dispatch] = useReducer(
+    (current: ReturnType<typeof initialState>, action: EditorAction) => reduce(current, action, tuning),
+    tab.content,
+    initialState,
+  );
+  const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const [textOpen, text] = useDisclosure(false);
+  const [deleteOpen, remove] = useDisclosure(false);
+
+  const doc = state.doc;
+  const input: TabInput = { title, tuning, tuningName, bpm, content: doc };
+  const latest = useRef(input);
+  latest.current = input;
+
+  const persist = useCallback(() => {
+    setSave({ status: "saving" });
+    updateTab.mutate(
+      { id: tab.id, input: latest.current },
+      {
+        onSuccess: (saved) => setSave({ status: "saved", at: saved.updatedAt }),
+        onError: (error) => {
+          log.warn("tab.save_failed", { id: tab.id, message: error instanceof Error ? error.message : String(error) });
+          setSave({ status: "error" });
+        },
+      },
+    );
+  }, [tab.id, updateTab]);
+
+  // Salva 1 s depois da última mudança, e na hora ao sair da página.
+  const scheduleSave = useDebouncedCallback(persist, { delay: SAVE_DELAY, flushOnUnmount: true });
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    scheduleSave();
+  }, [title, tuning, tuningName, bpm, doc, scheduleSave]);
+
+  const changeTuning = (id: string) => {
+    setTuningName(id);
+    const preset = tuningPreset(id);
+    if (preset) {
+      setTuning(preset.notes);
+    }
+  };
+
+  const customNote = (index: number, note: string) =>
+    setTuning((prev) => prev.map((value, i) => (i === index ? note : value)));
+
+  return (
+    <Page
+      title={title || "Sem título"}
+      actions={
+        <Group gap="xs" wrap="nowrap">
+          <SaveIndicator save={save} onRetry={persist} />
+          <Button variant="default" leftSection={<IconFileText size={16} />} onClick={text.open}>
+            Ver texto
+          </Button>
+          <Tooltip label="Excluir tablatura">
+            <ActionIcon variant="light" color="red" aria-label="Excluir tablatura" onClick={remove.open}>
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      }
+      toolbar={
+        <Stack gap="sm">
+          <Group gap="sm" align="flex-end" wrap="wrap">
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              leftSection={<IconArrowLeft size={14} />}
+              onClick={() => navigate("/tabs")}
+            >
+              Tablaturas
+            </Button>
+            <TextInput
+              aria-label="Título da tablatura"
+              value={title}
+              onChange={(e) => setTitle(e.currentTarget.value)}
+              w={260}
+            />
+            <Select
+              aria-label="Afinação"
+              w={260}
+              data={[
+                ...TUNING_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+                { value: CUSTOM_TUNING_ID, label: "Personalizada…" },
+              ]}
+              value={tuningName}
+              onChange={(value) => value && changeTuning(value)}
+              allowDeselect={false}
+            />
+            <NumberInput
+              aria-label="BPM"
+              w={100}
+              min={20}
+              max={300}
+              allowDecimal={false}
+              clampBehavior="strict"
+              value={bpm}
+              onChange={(value) => typeof value === "number" && setBpm(value)}
+            />
+          </Group>
+
+          {tuningName === CUSTOM_TUNING_ID && (
+            <Group gap={6}>
+              {tuning.map((note, i) => (
+                <TextInput
+                  key={i}
+                  aria-label={`Nota da ${6 - i}ª corda`}
+                  w={70}
+                  size="xs"
+                  value={note}
+                  error={!isValidTuningNote(note)}
+                  onChange={(e) => customNote(i, e.currentTarget.value)}
+                />
+              ))}
+            </Group>
+          )}
+
+          <Text size="xs" c="dimmed">
+            Setas movem · 0–9 escrevem a casa · h p b r v / \ aplicam técnicas · Espaço pausa · Backspace apaga ·
+            Delete remove a coluna · Enter começa outro stave
+          </Text>
+        </Stack>
+      }
+      scrollLabel="Tablatura"
+    >
+      <TabEditor doc={doc} cursor={state.cursor} tuning={tuning} onAction={dispatch} />
+
+      <Modal opened={textOpen} onClose={text.close} title="Texto da tablatura" size="xl">
+        <Stack>
+          <Code block style={{ whiteSpace: "pre", overflowX: "auto" }}>
+            {renderTabText(doc, tuning, { title: title || "Sem título", tuningLabel: tuningLabel(tuningName, tuning), bpm })}
+          </Code>
+          <Group justify="flex-end">
+            <Button
+              leftSection={<IconCopy size={16} />}
+              onClick={() => {
+                const content = renderTabText(doc, tuning, {
+                  title: title || "Sem título",
+                  tuningLabel: tuningLabel(tuningName, tuning),
+                  bpm,
+                });
+                navigator.clipboard.writeText(content).then(
+                  () => notifySuccess("Texto copiado"),
+                  () => notifyError(new Error("Não foi possível copiar")),
+                );
+              }}
+            >
+              Copiar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={deleteOpen} onClose={remove.close} title="Excluir tablatura">
+        <Stack>
+          <Text size="sm">Excluir “{title || "Sem título"}”? Essa ação não pode ser desfeita.</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={remove.close}>
+              Cancelar
+            </Button>
+            <Button
+              color="red"
+              loading={deleteTab.isPending}
+              onClick={() =>
+                deleteTab.mutate(tab.id, {
+                  onSuccess: () => {
+                    notifySuccess("Tablatura excluída");
+                    navigate("/tabs");
+                  },
+                  onError: notifyError,
+                })
+              }
+            >
+              Excluir
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Page>
+  );
+}
+
+function SaveIndicator({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
+  if (save.status === "saving") {
+    return (
+      <Text size="sm" c="dimmed">
+        Salvando…
+      </Text>
+    );
+  }
+  if (save.status === "saved") {
+    return (
+      <Text size="sm" c="dimmed">
+        Salvo às {formatDateTime(save.at ?? "").slice(-5)}
+      </Text>
+    );
+  }
+  if (save.status === "error") {
+    return (
+      <Group gap={6}>
+        <Text size="sm" c="red">
+          Erro ao salvar
+        </Text>
+        <Button size="compact-xs" variant="light" color="red" onClick={onRetry}>
+          Tentar de novo
+        </Button>
+      </Group>
+    );
+  }
+  return null;
+}
