@@ -42,6 +42,11 @@ func (d *wailsDesktop) SaveTextFile(suggestedName, content string) (string, erro
 	return path, nil
 }
 
+// OpenPath abre a pasta no Explorer do Windows.
+func (d *wailsDesktop) OpenPath(path string) error {
+	return exec.Command("explorer.exe", path).Start()
+}
+
 func (d *wailsDesktop) OpenURL(url string) error {
 	return d.app.Browser.OpenURL(url)
 }

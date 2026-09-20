@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A agrega-musicas application
+Name=Agrega Músicas
+Comment=Repertório, acordes e tablaturas para estudo de guitarra
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/agrega-musicas.exe %u
+Exec=/usr/local/bin/agrega-musicas %u
 Terminal=false
 Type=Application
-Icon=agrega-musicas.exe
+Icon=agrega-musicas
 Categories=Utility;
-StartupWMClass=agrega-musicas.exe
+StartupWMClass=agrega-musicas
 
  

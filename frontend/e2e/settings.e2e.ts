@@ -29,7 +29,7 @@ test("sem nada salvo mostra 10 e 5, e o Backup continua abaixo", async ({ page }
   await expect(unlimited(page)).not.toBeChecked();
 
   const headings = page.getByRole("heading", { level: 3 });
-  await expect(headings).toHaveText(["Abas", "Backup"]);
+  await expect(headings).toHaveText(["Abas", "Backup", "Sobre"]);
 });
 
 test("ligar Sem limite desabilita o número e salva maxOpen null", async ({ page }) => {

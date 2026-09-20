@@ -15,6 +15,7 @@ import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
 import { formatDateTime, formatKB } from "../../lib/format";
+import { AboutCard } from "./AboutCard";
 import { TabLimitsCard } from "./TabLimitsCard";
 
 export function SettingsPage() {
@@ -23,6 +24,7 @@ export function SettingsPage() {
       <Stack>
         <TabLimitsCard />
         <BackupCard />
+        <AboutCard />
       </Stack>
     </Page>
   );

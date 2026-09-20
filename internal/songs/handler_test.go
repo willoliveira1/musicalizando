@@ -118,4 +118,3 @@ func TestHandlerUpdateInvalid422(t *testing.T) {
 		t.Fatalf("fields = %v, want key links.0.url", body.Error.Fields)
 	}
 }
-

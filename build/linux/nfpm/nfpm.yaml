@@ -3,26 +3,26 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "agrega-musicas.exe"
+name: "agrega-musicas"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "1.0.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A agrega-musicas application"
-vendor: "My Company"
+description: "Repertório, acordes e tablaturas para estudo de guitarra"
+vendor: "Will Oliveira"
 homepage: "https://wails.io"
 license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/agrega-musicas.exe"
-    dst: "/usr/local/bin/agrega-musicas.exe"
+  - src: "./bin/agrega-musicas"
+    dst: "/usr/local/bin/agrega-musicas"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/agrega-musicas.exe.png"
-  - src: "./build/linux/agrega-musicas.exe.desktop"
-    dst: "/usr/share/applications/agrega-musicas.exe.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/agrega-musicas.png"
+  - src: "./build/linux/agrega-musicas.desktop"
+    dst: "/usr/share/applications/agrega-musicas.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

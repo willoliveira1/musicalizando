@@ -23,7 +23,7 @@ func TestNormalize(t *testing.T) {
 // Normalize precisa tratar as duas formas do mesmo jeito.
 func TestNormalizeDecomposedAccents(t *testing.T) {
 	decomposedArtist := "Legião Urbana" // "ã" como "a" + til combinante (U+0303)
-	composedArtist := "Legião Urbana"         // "ã" como um único caractere
+	composedArtist := "Legião Urbana"    // "ã" como um único caractere
 
 	got := Normalize(decomposedArtist)
 	want := Normalize(composedArtist)

@@ -52,7 +52,7 @@ func TestMarkDirtyOnWrite(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			observer := &fakeObserver{}
-			handler := NewRouter(observer, markDirtyModule{})
+			handler := NewRouter(observer, testDataDir, markDirtyModule{})
 
 			req := httptest.NewRequest(tt.method, tt.path, nil)
 			rec := httptest.NewRecorder()
@@ -71,7 +71,7 @@ func TestRequestLoggerSkipsClientLogs(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	handler := NewRouter(&fakeObserver{}, markDirtyModule{})
+	handler := NewRouter(&fakeObserver{}, testDataDir, markDirtyModule{})
 	for _, path := range []string{"/api/logs", "/api/mark-test"} {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
 	}

@@ -9,6 +9,7 @@ type Desktop interface {
 	OpenURL(url string) error                                   // navegador padrão
 	Restart() error                                             // reinicia o aplicativo
 	SaveTextFile(suggestedName, content string) (string, error) // caminho salvo; "" se cancelar
+	OpenPath(path string) error                                 // abre a pasta no Explorer
 }
 
 // WindowsText troca as quebras de linha por CRLF, sem duplicar as que já estão

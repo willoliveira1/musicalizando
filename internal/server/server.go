@@ -36,7 +36,7 @@ func New(d Deps) (*Server, error) {
 	st := settings.NewStore(d.DB)
 	backupSvc := backup.NewService(d.DB, st, d.DataDir)
 	backupHandler := backup.NewHandler(backupSvc, d.Desktop)
-	desktopHandler := desktop.NewHandler(d.Desktop)
+	desktopHandler := desktop.NewHandler(d.Desktop, d.DataDir)
 	songsHandler := songs.NewHandler(songs.NewService(songs.NewRepository(d.DB)))
 	linkInfoHandler := linkinfo.NewHandler(linkinfo.NewService())
 	settingsHandler := settings.NewHandler(settings.NewService(st))
@@ -53,7 +53,7 @@ func New(d Deps) (*Server, error) {
 	chordsHandler := chords.NewHandler(chordsSvc)
 	tabsHandler := tabs.NewHandler(tabs.NewService(tabs.NewRepository(d.DB)))
 
-	handler := api.NewRouter(backupSvc, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler)
+	handler := api.NewRouter(backupSvc, d.DataDir, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }

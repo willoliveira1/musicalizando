@@ -9,9 +9,11 @@ import (
 	"testing"
 )
 
+const testDataDir = `C:\dados-de-teste`
+
 func TestOpenURL(t *testing.T) {
 	fake := &Fake{}
-	h := NewHandler(fake)
+	h := NewHandler(fake, testDataDir)
 	mux := http.NewServeMux()
 	h.Register(mux)
 
@@ -30,7 +32,7 @@ func TestOpenURL(t *testing.T) {
 
 func TestOpenURLRejectsInvalidScheme(t *testing.T) {
 	fake := &Fake{}
-	h := NewHandler(fake)
+	h := NewHandler(fake, testDataDir)
 	mux := http.NewServeMux()
 	h.Register(mux)
 
@@ -51,7 +53,7 @@ func TestOpenURLRejectsInvalidScheme(t *testing.T) {
 
 func TestRestart(t *testing.T) {
 	fake := &Fake{}
-	h := NewHandler(fake)
+	h := NewHandler(fake, testDataDir)
 	mux := http.NewServeMux()
 	h.Register(mux)
 
@@ -67,7 +69,7 @@ func TestRestart(t *testing.T) {
 func TestSaveText(t *testing.T) {
 	fake := &Fake{SavePath: `C:\tmp\export.txt`}
 	mux := http.NewServeMux()
-	NewHandler(fake).Register(mux)
+	NewHandler(fake, testDataDir).Register(mux)
 
 	body := strings.NewReader(`{"suggestedName":"minha-tab.txt","content":"linha 1\nlinha 2"}`)
 	rec := httptest.NewRecorder()
@@ -93,7 +95,7 @@ func TestSaveText(t *testing.T) {
 
 func TestSaveTextCancelled(t *testing.T) {
 	mux := http.NewServeMux()
-	NewHandler(&Fake{SavePath: ""}).Register(mux)
+	NewHandler(&Fake{SavePath: ""}, testDataDir).Register(mux)
 
 	rec := httptest.NewRecorder()
 	body := strings.NewReader(`{"suggestedName":"x.txt","content":"a"}`)
@@ -106,7 +108,7 @@ func TestSaveTextCancelled(t *testing.T) {
 
 func TestSaveTextWithoutName(t *testing.T) {
 	mux := http.NewServeMux()
-	NewHandler(&Fake{}).Register(mux)
+	NewHandler(&Fake{}, testDataDir).Register(mux)
 
 	rec := httptest.NewRecorder()
 	body := strings.NewReader(`{"suggestedName":"  ","content":"a"}`)
@@ -128,5 +130,21 @@ func TestWindowsText(t *testing.T) {
 		if got := WindowsText(c.in); got != c.want {
 			t.Errorf("WindowsText(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestOpenDataDir(t *testing.T) {
+	fake := &Fake{}
+	mux := http.NewServeMux()
+	NewHandler(fake, testDataDir).Register(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/desktop/open-data-dir", nil))
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", rec.Code)
+	}
+	if len(fake.OpenedPaths) != 1 || fake.OpenedPaths[0] != testDataDir {
+		t.Errorf("abriu %v, want [%s]", fake.OpenedPaths, testDataDir)
 	}
 }

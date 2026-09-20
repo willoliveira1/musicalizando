@@ -5,6 +5,7 @@ export type Health = {
   status: string;
   version: string;
   time: string;
+  dataDir: string; // pasta de dados do app (mostrada em Sobre)
 };
 
 export function useHealth() {

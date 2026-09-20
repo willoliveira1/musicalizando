@@ -12,16 +12,18 @@ import (
 
 type Handler struct {
 	desktop Desktop
+	dataDir string
 }
 
-func NewHandler(d Desktop) *Handler {
-	return &Handler{desktop: d}
+func NewHandler(d Desktop, dataDir string) *Handler {
+	return &Handler{desktop: d, dataDir: dataDir}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/desktop/restart", h.restart)
 	mux.HandleFunc("POST /api/desktop/open-url", h.openURL)
 	mux.HandleFunc("POST /api/desktop/save-text", h.saveText)
+	mux.HandleFunc("POST /api/desktop/open-data-dir", h.openDataDir)
 }
 
 func (h *Handler) restart(w http.ResponseWriter, r *http.Request) {
@@ -77,4 +79,13 @@ func (h *Handler) saveText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, map[string]string{"path": path})
+}
+
+// openDataDir abre no Explorer a pasta onde ficam banco, logs e backups locais.
+func (h *Handler) openDataDir(w http.ResponseWriter, r *http.Request) {
+	if err := h.desktop.OpenPath(h.dataDir); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteNoContent(w)
 }

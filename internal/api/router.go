@@ -9,10 +9,10 @@ import (
 // Module é implementado pelos handlers de cada domínio.
 type Module interface{ Register(mux *http.ServeMux) }
 
-func NewRouter(observer WriteObserver, modules ...Module) http.Handler {
+func NewRouter(observer WriteObserver, dataDir string, modules ...Module) http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/health", handleHealth)
+	mux.HandleFunc("GET /api/health", handleHealth(dataDir))
 	for _, m := range modules {
 		m.Register(mux)
 	}
