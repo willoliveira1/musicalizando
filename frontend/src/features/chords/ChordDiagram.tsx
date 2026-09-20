@@ -7,6 +7,8 @@ type ChordDiagramProps = {
   size?: "sm" | "md" | "lg";
   showFingers?: boolean;
   title?: string;
+  bottomRows?: string[][]; // linhas de texto sob as cordas (notas, intervalos)
+  highlightRoot?: boolean[]; // corda a corda: tônica em vermelho
 };
 
 // Geometria do tamanho md; sm e lg só mudam a escala (viewBox fixo).
@@ -18,6 +20,7 @@ const DOT_RADIUS = 9;
 const LEFT = 36;
 const TOP = 34; // marcadores × e ○ + pestana
 const BOTTOM = 12;
+const BOTTOM_ROW_HEIGHT = 18;
 const RIGHT = 12;
 const MARKER_Y = TOP - 14;
 const MARKER_SIZE = 5.5;
@@ -26,14 +29,25 @@ const SCALE = { sm: 0.7, md: 1, lg: 1.3 };
 
 const LINE = "var(--mantine-color-dimmed)";
 const DOT = "var(--mantine-color-blue-5)";
+const ROOT_DOT = "var(--mantine-color-red-6)";
 const TEXT = "var(--mantine-color-text)";
 
-export function ChordDiagram({ frets, fingers, barres = [], size = "md", showFingers = false, title }: ChordDiagramProps) {
+export function ChordDiagram({
+  frets,
+  fingers,
+  barres = [],
+  size = "md",
+  showFingers = false,
+  title,
+  bottomRows = [],
+  highlightRoot = [],
+}: ChordDiagramProps) {
   const { start, rows } = diagramWindow(frets);
   const spans = barreSpans(frets, barres);
 
   const width = LEFT + STRING_GAP * (frets.length - 1) + RIGHT;
-  const height = TOP + FRET_HEIGHT * rows + BOTTOM;
+  const boardBottom = TOP + FRET_HEIGHT * rows;
+  const height = boardBottom + BOTTOM + BOTTOM_ROW_HEIGHT * bottomRows.length;
   const x = (string: number) => LEFT + string * STRING_GAP;
   const fretY = (line: number) => TOP + line * FRET_HEIGHT;
   const dotY = (fret: number) => TOP + (fret - start + 0.5) * FRET_HEIGHT;
@@ -82,7 +96,15 @@ export function ChordDiagram({ frets, fingers, barres = [], size = "md", showFin
             <line x1={x(i) - MARKER_SIZE} y1={MARKER_Y + MARKER_SIZE} x2={x(i) + MARKER_SIZE} y2={MARKER_Y - MARKER_SIZE} />
           </g>
         ) : f === 0 ? (
-          <circle key={`m${i}`} cx={x(i)} cy={MARKER_Y} r={MARKER_SIZE} fill="none" stroke={TEXT} strokeWidth={1.6} />
+          <circle
+            key={`m${i}`}
+            cx={x(i)}
+            cy={MARKER_Y}
+            r={MARKER_SIZE}
+            fill="none"
+            stroke={highlightRoot[i] ? ROOT_DOT : TEXT}
+            strokeWidth={1.6}
+          />
         ) : null,
       )}
 
@@ -101,7 +123,7 @@ export function ChordDiagram({ frets, fingers, barres = [], size = "md", showFin
       {frets.map((f, i) =>
         f > 0 ? (
           <g key={`d${i}`}>
-            <circle cx={x(i)} cy={dotY(f)} r={DOT_RADIUS} fill={DOT} />
+            <circle cx={x(i)} cy={dotY(f)} r={DOT_RADIUS} fill={highlightRoot[i] ? ROOT_DOT : DOT} />
             {showFingers && fingers && fingers[i] > 0 && (
               <text
                 x={x(i)}
@@ -117,6 +139,25 @@ export function ChordDiagram({ frets, fingers, barres = [], size = "md", showFin
             )}
           </g>
         ) : null,
+      )}
+      {/* Notas e intervalos sob cada corda; a 2ª linha fica mais fraca. */}
+      {bottomRows.map((row, line) =>
+        row.map((label, i) =>
+          label ? (
+            <text
+              key={`t${line}-${i}`}
+              x={x(i)}
+              y={boardBottom + BOTTOM + BOTTOM_ROW_HEIGHT * line + 4}
+              textAnchor="middle"
+              dominantBaseline="hanging"
+              fontSize={11}
+              fontWeight={line === 0 ? 600 : 400}
+              fill={line === 0 ? TEXT : LINE}
+            >
+              {label}
+            </text>
+          ) : null,
+        ),
       )}
     </svg>
   );

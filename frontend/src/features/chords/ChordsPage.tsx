@@ -1,6 +1,5 @@
 import {
   Autocomplete,
-  Card,
   Chip,
   Group,
   ScrollArea,
@@ -8,12 +7,11 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Text,
   Title,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useChord, useChordMeta, useChordSearch, type Chord } from "../../api/chords";
 import { useChordSpelling, useUpdateChordSpelling } from "../../api/settings";
@@ -21,7 +19,9 @@ import { EmptyState } from "../../components/EmptyState";
 import { Page } from "../../components/Page";
 import { displayChordName, displayNote, type Spelling } from "../../lib/chords/spelling";
 import { QueryState } from "../../components/QueryState";
-import { ChordDiagram } from "./ChordDiagram";
+import { ChordShapeCard, type ViewMode } from "./ChordShapeCard";
+
+const VIEW_MODE_KEY = "chords.viewMode";
 
 const DEFAULT_ROOT = "C";
 const DEFAULT_SUFFIX = "major";
@@ -55,6 +55,7 @@ export function ChordsPage() {
   const spelling: Spelling = spellingQuery.data?.spelling ?? "sharp";
   const updateSpelling = useUpdateChordSpelling();
   const show = (name: string) => displayChordName(name, spelling);
+  const [mode, setMode] = useViewMode();
 
   return (
     <Page
@@ -104,9 +105,21 @@ export function ChordsPage() {
                   nothingFoundMessage="Nenhum tipo encontrado"
                 />
               </Group>
-              <Title order={3} fz={36} lh={1.1}>
-                {chord.data ? show(chord.data.name) : " "}
-              </Title>
+              <Group justify="space-between" align="flex-end" wrap="nowrap">
+                <Title order={3} fz={36} lh={1.1}>
+                  {chord.data ? show(chord.data.name) : " "}
+                </Title>
+                <SegmentedControl
+                  aria-label="Modo de exibição"
+                  size="xs"
+                  data={[
+                    { value: "diagram", label: "Diagrama" },
+                    { value: "combined", label: "Diagrama + notas" },
+                  ]}
+                  value={mode}
+                  onChange={(value) => setMode(value as ViewMode)}
+                />
+              </Group>
             </Stack>
           )}
         </QueryState>
@@ -118,21 +131,7 @@ export function ChordsPage() {
           c && c.shapes && c.shapes.length > 0 ? (
             <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }}>
               {c.shapes.map((shape, i) => (
-                <Card key={shape.id} withBorder padding="sm">
-                  <Stack align="center" gap={6}>
-                    <ChordDiagram
-                      frets={shape.frets}
-                      fingers={shape.fingers}
-                      barres={shape.barres}
-                      size="md"
-                      showFingers
-                      title={show(c.name)}
-                    />
-                    <Text size="sm" c="dimmed">
-                      Posição {i + 1}
-                    </Text>
-                  </Stack>
-                </Card>
+                <ChordShapeCard key={shape.id} chord={c} shape={shape} position={i + 1} mode={mode} spelling={spelling} />
               ))}
             </SimpleGrid>
           ) : (
@@ -142,6 +141,35 @@ export function ChordsPage() {
       </QueryState>
     </Page>
   );
+}
+
+// O modo de exibição é só desta máquina: fica no navegador embutido, não no
+// banco (o localStorage pode falhar em janela restrita, daí o try/catch).
+function useViewMode(): [ViewMode, (mode: ViewMode) => void] {
+  const [mode, setMode] = useState<ViewMode>("diagram");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      if (saved === "diagram" || saved === "combined") {
+        setMode(saved);
+      }
+    } catch {
+      // sem localStorage: fica no padrão
+    }
+  }, []);
+
+  return [
+    mode,
+    (next: ViewMode) => {
+      setMode(next);
+      try {
+        localStorage.setItem(VIEW_MODE_KEY, next);
+      } catch {
+        // sem localStorage: vale só nesta sessão
+      }
+    },
+  ];
 }
 
 // Busca pelo nome, com equivalência enarmônica feita no backend ("Db7" → C#7).
