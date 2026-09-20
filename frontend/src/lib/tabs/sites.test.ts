@@ -6,8 +6,8 @@ describe("openMode", () => {
     ["cifraclub", "embed"],
     ["youtube", "embed"],
     ["other", "check"],
-    ["ultimateguitar", "browser"],
-    ["songsterr", "browser"],
+    ["ultimateguitar", "window"],
+    ["songsterr", "window"],
   ] as const)("%s → %s", (provider, mode) => {
     expect(openMode(provider)).toBe(mode);
   });
@@ -78,9 +78,9 @@ describe("siteTarget", () => {
     });
   });
 
-  it("sites que bloqueiam vão para o navegador com a URL original", () => {
+  it("sites que bloqueiam abrem em janela colada, com a URL original", () => {
     expect(siteTarget("https://www.songsterr.com/a/wsa/x", "songsterr")).toEqual({
-      mode: "browser",
+      mode: "window",
       src: "https://www.songsterr.com/a/wsa/x",
     });
   });

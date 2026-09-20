@@ -112,7 +112,7 @@ test("buscar, filtrar por status e ordenar", async ({ request, page }) => {
   ]);
 });
 
-test("Ultimate Guitar e Songsterr abrem no navegador, sem criar aba", async ({ request, page }) => {
+test("Ultimate Guitar e Songsterr abrem em abas, sem iframe", async ({ request, page }) => {
   const res = await request.post(`${TEST_SERVER}/api/songs`, {
     data: {
       title: "Wonderwall",
@@ -130,21 +130,16 @@ test("Ultimate Guitar e Songsterr abrem no navegador, sem criar aba", async ({ r
   await page.goto("/");
   const row = page.locator("table tbody tr").first();
 
-  const [openNameReq] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
-    row.getByText("Wonderwall").click(),
-  ]);
-  expect(openNameReq.postDataJSON()).toEqual({ url: "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144" });
+  // Os dois proíbem ser embutidos: abrem em aba, numa janela colada (Etapa 14).
+  await row.getByText("Wonderwall").click();
+  await expect(page.getByRole("tab", { name: "Wonderwall — Ultimate Guitar" })).toBeVisible();
 
-  const [openLinkReq] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
-    row.getByRole("button", { name: "Songsterr" }).click(),
-  ]);
-  expect(openLinkReq.postDataJSON()).toEqual({ url: "https://www.songsterr.com/a/wsa/oasis-wonderwall-tab-s1" });
+  await page.getByRole("link", { name: "Repertório" }).click();
+  await page.getByRole("complementary", { name: "Repertório" }).getByRole("button", { name: "Songsterr" }).click();
+  await expect(page.getByRole("tab", { name: "Wonderwall — Songsterr" })).toHaveAttribute("aria-selected", "true");
 
-  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
-
 test("editar adicionando um segundo link", async ({ request, page }) => {
   const res = await request.post(`${TEST_SERVER}/api/songs`, {
     data: {

@@ -9,6 +9,8 @@ type Fake struct {
 	SavePath    string
 	SavedTexts  []SavedText
 	OpenedPaths []string
+	// Último estado pedido pela tela, para os testes conferirem.
+	SiteWindowStates []SiteWindowState
 }
 
 type SavedText struct {
@@ -37,5 +39,10 @@ func (f *Fake) SaveTextFile(suggestedName, content string) (string, error) {
 
 func (f *Fake) OpenPath(path string) error {
 	f.OpenedPaths = append(f.OpenedPaths, path)
+	return nil
+}
+
+func (f *Fake) SyncSiteWindows(state SiteWindowState) error {
+	f.SiteWindowStates = append(f.SiteWindowStates, state)
 	return nil
 }

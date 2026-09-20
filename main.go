@@ -92,6 +92,9 @@ func main() {
 				slog.Error("falha ao fazer backup ao fechar", "error", err)
 			}
 
+			if desk.sites != nil {
+				desk.sites.closeAll()
+			}
 			sqlDB.Close()
 			logCloser.Close()
 		},
@@ -119,6 +122,8 @@ func main() {
 			"F5":     func(w application.Window) { sendShortcut(w, "reload", fullscreen) },
 		},
 	})
+	desk.sites = newSiteWindows(app, mainWindow)
+
 	mainWindow.OnWindowEvent(events.Windows.WindowFullscreen, func(*application.WindowEvent) {
 		slog.Debug("window.fullscreen", "active", true)
 		fullscreen.Enter()

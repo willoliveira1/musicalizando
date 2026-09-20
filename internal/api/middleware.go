@@ -38,10 +38,14 @@ func Recoverer(next http.Handler) http.Handler {
 // (cada envio viraria uma linha a mais) nem marca o banco como alterado.
 const logsPath = "/api/logs"
 
+// siteWindowsPath posiciona as janelas dos sites bloqueados (Etapa 14): é
+// chamada a cada troca de aba, então também fica fora do log e do backup.
+const siteWindowsPath = "/api/site-windows"
+
 // RequestLogger loga cada requisição com método, caminho, status e duração.
 func RequestLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == logsPath {
+		if r.URL.Path == logsPath || r.URL.Path == siteWindowsPath {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -76,5 +80,6 @@ func skipsDirty(path string) bool {
 	return strings.HasPrefix(path, "/api/backup") ||
 		strings.HasPrefix(path, "/api/desktop") ||
 		path == "/api/ui-state" ||
-		path == logsPath
+		path == logsPath ||
+		path == siteWindowsPath
 }

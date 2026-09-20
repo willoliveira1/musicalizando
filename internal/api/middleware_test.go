@@ -76,8 +76,10 @@ func TestRequestLoggerSkipsClientLogs(t *testing.T) {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
 	}
 
-	if strings.Contains(out.String(), "path=/api/logs") {
-		t.Errorf("POST /api/logs não deveria gerar linha api:\n%s", out.String())
+	for _, quieto := range []string{"path=/api/logs", "path=/api/site-windows"} {
+		if strings.Contains(out.String(), quieto) {
+			t.Errorf("%s não deveria gerar linha api:\n%s", quieto, out.String())
+		}
 	}
 	if !strings.Contains(out.String(), "path=/api/mark-test") {
 		t.Errorf("as outras rotas continuam registradas:\n%s", out.String())

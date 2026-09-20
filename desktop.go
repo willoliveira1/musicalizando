@@ -16,6 +16,9 @@ var _ desktop.Desktop = (*wailsDesktop)(nil)
 // wailsDesktop) é criado antes da aplicação.
 type wailsDesktop struct {
 	app *application.App
+	// Janelas dos sites que proíbem ser embutidos (Etapa 14); nil até a
+	// janela principal existir.
+	sites *siteWindows
 }
 
 func (d *wailsDesktop) ChooseDirectory(title string) (string, error) {
@@ -45,6 +48,14 @@ func (d *wailsDesktop) SaveTextFile(suggestedName, content string) (string, erro
 // OpenPath abre a pasta no Explorer do Windows.
 func (d *wailsDesktop) OpenPath(path string) error {
 	return exec.Command("explorer.exe", path).Start()
+}
+
+// SyncSiteWindows leva as janelas de site ao estado pedido pela tela.
+func (d *wailsDesktop) SyncSiteWindows(state desktop.SiteWindowState) error {
+	if d.sites == nil {
+		return nil // a janela principal ainda não existe
+	}
+	return d.sites.Sync(state)
 }
 
 func (d *wailsDesktop) OpenURL(url string) error {

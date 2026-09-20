@@ -10,6 +10,7 @@ type Desktop interface {
 	Restart() error                                             // reinicia o aplicativo
 	SaveTextFile(suggestedName, content string) (string, error) // caminho salvo; "" se cancelar
 	OpenPath(path string) error                                 // abre a pasta no Explorer
+	SyncSiteWindows(state SiteWindowState) error                // janelas coladas dos sites que bloqueiam embutir
 }
 
 // WindowsText troca as quebras de linha por CRLF, sem duplicar as que já estão

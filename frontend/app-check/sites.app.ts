@@ -84,10 +84,14 @@ test("vídeo em tela cheia: o aviso de Esc do Go sai da tela cheia sem fechar a 
   await expect(app.page.getByRole("tab", { name: "Wonderwall — YouTube" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("site de verdade que bloqueia ser embutido mostra o aviso", async ({ app }) => {
+// Desde a Etapa 14 um site que bloqueia abre em janela colada, não mais no aviso.
+test("site de verdade que bloqueia ser embutido abre em janela colada", async ({ app }) => {
   await createWonderwall(app, ["https://github.com/oasis"]);
   await openLinkOf(app.page, "Link");
-  await expect(app.page.getByText("Este site não permite ser aberto dentro do app")).toBeVisible();
+
+  await expect(app.page.getByRole("tab", { name: "Wonderwall — Link" })).toHaveAttribute("aria-selected", "true");
+  await expect(app.page.locator("iframe")).toHaveCount(0);
+  await expect.poll(() => app.readLog()).toContain("msg=site_window.show");
 });
 
 test("fechar e abrir o app traz as abas de volta, só a ativa carregada", async ({ app }) => {

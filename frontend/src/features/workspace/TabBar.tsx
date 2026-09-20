@@ -1,9 +1,11 @@
 import { ActionIcon, Box, Group, Text, Tooltip } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
-import { IconRefresh, IconX } from "@tabler/icons-react";
+import { IconExternalLink, IconRefresh, IconX } from "@tabler/icons-react";
 import type { KeyboardEvent } from "react";
 import type { OpenTab } from "../../api/uiState";
 import { providerLabels } from "../songs/labels";
+import { openUrl } from "../../api/desktop";
+import { notifyError } from "../../components/notify";
 import { useWorkspace } from "./WorkspaceProvider";
 
 // Abaixo desta largura a aba mostra só o ícone (e o × só na ativa), como no Chrome.
@@ -30,6 +32,18 @@ export function TabBar() {
           />
         ))}
       </Box>
+      <Tooltip label="Abrir no navegador">
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          ml={8}
+          aria-label="Abrir no navegador"
+          disabled={!onSiteView || !activeUrl}
+          onClick={() => openUrl(activeUrl).catch(notifyError)}
+        >
+          <IconExternalLink size={16} />
+        </ActionIcon>
+      </Tooltip>
       <ActionIcon
         variant="subtle"
         color="gray"

@@ -3,11 +3,10 @@ import { useDebouncedCallback } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { openUrl } from "../../api/desktop";
 import { useTabLimits } from "../../api/settings";
 import type { Song, SongLink } from "../../api/songs";
 import { emptyUiState, fetchUiState, saveUiState, type OpenTab, type UiState } from "../../api/uiState";
-import { notifyError, notifyErrorMessage } from "../../components/notify";
+import { notifyErrorMessage } from "../../components/notify";
 import { errorFields } from "../../lib/log/errors";
 import { log } from "../../log";
 import { shortcutAction } from "../../lib/tabs/shortcuts";
@@ -165,11 +164,6 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     (song: Song, link: SongLink) => {
       const target = siteTarget(link.url, link.provider);
       setDrawerOpen(false);
-      if (target.mode === "browser") {
-        log.info("tab.open_browser", { url: link.url, provider: link.provider });
-        openUrl(link.url).catch(notifyError);
-        return;
-      }
       const title = `${song.title} — ${providerLabels[link.provider].text}`;
       const alreadyOpen = state.tabs.some((t) => t.url === link.url);
       const next = openTab(state, { url: link.url, title, provider: link.provider }, limits, now());

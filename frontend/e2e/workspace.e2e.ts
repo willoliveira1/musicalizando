@@ -90,20 +90,20 @@ test("link do YouTube abre o player com o tempo inicial", async ({ request, page
   );
 });
 
-test("link do Ultimate Guitar abre no navegador e não cria aba", async ({ request, page }) => {
+// Ultimate Guitar proíbe ser embutido: desde a Etapa 14 ele abre em aba, numa
+// janela colada (detalhes em site-windows.e2e.ts).
+test("link do Ultimate Guitar cria aba sem iframe", async ({ request, page }) => {
   const ug = "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144";
   await createSong(request, "Wonderwall", [ug]);
   await page.goto("/");
 
-  const [req] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
-    openLinkOf(page, "Wonderwall", "Ultimate Guitar"),
-  ]);
-  expect(req.postDataJSON()).toEqual({ url: ug });
-  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await openLinkOf(page, "Wonderwall", "Ultimate Guitar");
+
+  await expect(page.getByRole("tab", { name: "Wonderwall — Ultimate Guitar" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("site de outro domínio que bloqueia mostra o aviso", async ({ request, page }) => {
+test("site de outro domínio que bloqueia abre sem iframe (janela colada)", async ({ request, page }) => {
   await mockSites(page);
   await page.route("**/api/link-info/embeddable**", (route) =>
     route.fulfill({ json: { embeddable: false, checked: true, reason: "x-frame-options" } }),
@@ -112,16 +112,11 @@ test("site de outro domínio que bloqueia mostra o aviso", async ({ request, pag
   await page.goto("/");
 
   await openLinkOf(page, "Wonderwall", "Link");
-  await expect(page.getByText("Este site não permite ser aberto dentro do app")).toBeVisible();
+
+  await expect(page.getByRole("tab", { name: "Wonderwall — Link" })).toHaveAttribute("aria-selected", "true");
   await expect(frame(page, "Wonderwall — Link")).toHaveCount(0);
 
-  const [req] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes("/api/desktop/open-url") && r.method() === "POST"),
-    page.getByRole("button", { name: "Abrir no navegador" }).click(),
-  ]);
-  expect(req.postDataJSON()).toEqual({ url: OTHER });
-
-  await page.getByRole("button", { name: "Fechar aba", exact: true }).click();
+  await page.getByRole("button", { name: "Fechar aba Wonderwall — Link" }).click();
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Repertório" })).toBeVisible();
 });

@@ -1,60 +1,93 @@
-import { Box, Center, Loader } from "@mantine/core";
-import { useEffect } from "react";
-import { useEmbeddable } from "../../api/linkInfo";
+import { Box, Center, Loader, Stack, Text } from "@mantine/core";
+import { useEffect, useRef } from "react";
+import { useEmbeddableMany } from "../../api/linkInfo";
 import type { OpenTab } from "../../api/uiState";
 import { siteTarget } from "../../lib/tabs/sites";
+import { desiredSiteWindows } from "../../lib/tabs/siteWindows";
 import { log } from "../../log";
-import { BlockedSite } from "./BlockedSite";
+import { providerLabels } from "../songs/labels";
+import { useModalOpen } from "./useModalOpen";
+import { useSiteWindows } from "./useSiteWindows";
 import { useWorkspace } from "./WorkspaceProvider";
 
 const iframeAllow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
 
 // Fica fora do Outlet: os sites carregados continuam vivos em qualquer página
 // (um vídeo continua tocando). Só a aba ativa aparece, e só na rota da aba.
+// Sites que proíbem ser embutidos não usam iframe: eles aparecem numa janela
+// nativa colada nesta área, cuidada pelo Go (Etapa 14).
 export function SiteFrames() {
-  const { tabs, activeUrl, loaded, reloadKeys, onSiteView, close } = useWorkspace();
+  const { tabs, activeUrl, loaded, reloadKeys, onSiteView, drawerOpen } = useWorkspace();
+  const area = useRef<HTMLDivElement>(null);
+  const modalOpen = useModalOpen();
+
+  // Sites desconhecidos: o backend confere os cabeçalhos antes de decidir.
+  const toCheck = tabs.filter((tab) => siteTarget(tab.url, tab.provider).mode === "check").map((tab) => tab.url);
+  const check = useEmbeddableMany(toCheck);
+
+  const isWindowMode = (tab: OpenTab) => {
+    const mode = siteTarget(tab.url, tab.provider).mode;
+    return mode === "window" || check.blocked.has(tab.url);
+  };
+
+  const windows = desiredSiteWindows({
+    tabs,
+    loaded,
+    activeUrl,
+    isWindowMode,
+    onSiteView,
+    drawerOpen,
+    modalOpen,
+  });
+  useSiteWindows(windows, area);
+
+  useEffect(() => {
+    for (const url of check.blocked) {
+      log.info("site.embeddable", { url, embeddable: false, checked: true, reason: "blocked" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [[...check.blocked].join(",")]);
+
+  const active = tabs.find((tab) => tab.url === activeUrl);
+  const activeIsWindow = active !== undefined && isWindowMode(active);
 
   return (
-    <Box style={{ position: "absolute", inset: 0, display: onSiteView ? "block" : "none" }}>
+    <Box ref={area} style={{ position: "absolute", inset: 0, display: onSiteView ? "block" : "none" }}>
       {tabs
-        .filter((tab) => loaded.includes(tab.url))
+        .filter((tab) => loaded.includes(tab.url) && !isWindowMode(tab))
         .map((tab) => (
           <Box
             key={tab.url}
             style={{ position: "absolute", inset: 0, display: tab.url === activeUrl ? "block" : "none" }}
           >
-            <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} onClose={() => close(tab.url, "blocked_site")} />
+            {check.pending.has(tab.url) ? (
+              <Center h="100%">
+                <Loader />
+              </Center>
+            ) : (
+              <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} />
+            )}
           </Box>
         ))}
+
+      {/* O site abre numa janela por cima desta área. Este texto só aparece
+          enquanto ela está escondida (gaveta aberta, diálogo, outra página). */}
+      {activeIsWindow && active && (
+        <Center h="100%">
+          <Stack align="center" gap={4}>
+            <Text c="dimmed">{providerLabels[active.provider].text}</Text>
+            <Text c="dimmed" size="sm">
+              Este site abre numa janela encaixada aqui.
+            </Text>
+          </Stack>
+        </Center>
+      )}
     </Box>
   );
 }
 
-function SiteFrame({ tab, reloadKey, onClose }: { tab: OpenTab; reloadKey: number; onClose: () => void }) {
+function SiteFrame({ tab, reloadKey }: { tab: OpenTab; reloadKey: number }) {
   const target = siteTarget(tab.url, tab.provider);
-  const check = useEmbeddable(tab.url, target.mode === "check");
-
-  useEffect(() => {
-    if (check.data) {
-      log.info("site.embeddable", { url: tab.url, ...check.data });
-    } else if (check.isError) {
-      log.warn("site.embeddable", { url: tab.url, embeddable: true, checked: false, reason: "request_failed" });
-    }
-  }, [tab.url, check.data, check.isError]);
-
-  if (target.mode === "check") {
-    if (check.isPending) {
-      return (
-        <Center h="100%">
-          <Loader />
-        </Center>
-      );
-    }
-    // Falha na própria conferência: tenta carregar mesmo assim.
-    if (check.data?.embeddable === false) {
-      return <BlockedSite url={tab.url} onClose={onClose} />;
-    }
-  }
 
   return (
     <iframe

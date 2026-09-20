@@ -1,9 +1,10 @@
 import type { Provider } from "../../api/songs";
 
-export type OpenMode = "embed" | "check" | "browser";
+export type OpenMode = "embed" | "check" | "window";
 
 // Como cada site abre: embutido direto, embutido depois de conferir se o site
-// aceita, ou no navegador (sites que proíbem ser embutidos).
+// aceita, ou numa janela nativa colada à área da aba (sites que proíbem ser
+// embutidos, como Ultimate Guitar e Songsterr — Etapa 14).
 export function openMode(provider: Provider): OpenMode {
   switch (provider) {
     case "cifraclub":
@@ -11,7 +12,7 @@ export function openMode(provider: Provider): OpenMode {
       return "embed";
     case "ultimateguitar":
     case "songsterr":
-      return "browser";
+      return "window";
     default:
       return "check";
   }

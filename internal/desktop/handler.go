@@ -24,6 +24,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/desktop/open-url", h.openURL)
 	mux.HandleFunc("POST /api/desktop/save-text", h.saveText)
 	mux.HandleFunc("POST /api/desktop/open-data-dir", h.openDataDir)
+	mux.HandleFunc("PUT /api/site-windows", h.syncSiteWindows)
 }
 
 func (h *Handler) restart(w http.ResponseWriter, r *http.Request) {
@@ -84,6 +85,25 @@ func (h *Handler) saveText(w http.ResponseWriter, r *http.Request) {
 // openDataDir abre no Explorer a pasta onde ficam banco, logs e backups locais.
 func (h *Handler) openDataDir(w http.ResponseWriter, r *http.Request) {
 	if err := h.desktop.OpenPath(h.dataDir); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteNoContent(w)
+}
+
+// syncSiteWindows recebe o estado desejado das janelas de site (quais existem,
+// qual aparece e onde é a área da aba).
+func (h *Handler) syncSiteWindows(w http.ResponseWriter, r *http.Request) {
+	var state SiteWindowState
+	if err := api.DecodeJSON(r, &state); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	if err := state.Validate(); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	if err := h.desktop.SyncSiteWindows(state); err != nil {
 		api.WriteError(w, r, err)
 		return
 	}
