@@ -13,6 +13,8 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/settings/tabs", h.getTabLimits)
 	mux.HandleFunc("PUT /api/settings/tabs", h.putTabLimits)
+	mux.HandleFunc("GET /api/settings/sites", h.getSites)
+	mux.HandleFunc("PUT /api/settings/sites", h.putSites)
 	mux.HandleFunc("GET /api/settings/chords", h.getChordSpelling)
 	mux.HandleFunc("PUT /api/settings/chords", h.putChordSpelling)
 	mux.HandleFunc("GET /api/ui-state", h.getUIState)
@@ -40,6 +42,29 @@ func (h *Handler) putTabLimits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, limits)
+}
+
+func (h *Handler) getSites(w http.ResponseWriter, r *http.Request) {
+	sites, err := h.svc.Sites(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, sites)
+}
+
+func (h *Handler) putSites(w http.ResponseWriter, r *http.Request) {
+	var in SiteSettings
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	sites, err := h.svc.SetSites(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, sites)
 }
 
 func (h *Handler) getChordSpelling(w http.ResponseWriter, r *http.Request) {

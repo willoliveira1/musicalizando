@@ -17,6 +17,7 @@ import (
 	"agrega-musicas/internal/settings"
 	"agrega-musicas/internal/songs"
 	"agrega-musicas/internal/tabs"
+	"agrega-musicas/internal/webview"
 )
 
 // Deps são as dependências externas da API: o main.go passa as reais, o
@@ -25,6 +26,9 @@ type Deps struct {
 	DB      *sql.DB
 	DataDir string
 	Desktop desktop.Desktop
+	// DevToolsPort é a porta de depuração do WebView2; 0 = sem depuração
+	// (testes de interface), e aí a tela abre sem o remendo de cookies.
+	DevToolsPort int
 }
 
 type Server struct {
@@ -52,8 +56,9 @@ func New(d Deps) (*Server, error) {
 	}
 	chordsHandler := chords.NewHandler(chordsSvc)
 	tabsHandler := tabs.NewHandler(tabs.NewService(tabs.NewRepository(d.DB)))
+	webviewHandler := webview.NewHandler(webview.NewService(d.DevToolsPort))
 
-	handler := api.NewRouter(backupSvc, d.DataDir, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler)
+	handler := api.NewRouter(backupSvc, d.DataDir, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler, webviewHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }

@@ -3,12 +3,13 @@ import { useDebouncedCallback } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useTabLimits } from "../../api/settings";
+import { useSiteSettings, useTabLimits } from "../../api/settings";
 import type { Song, SongLink } from "../../api/songs";
 import { emptyUiState, fetchUiState, saveUiState, type OpenTab, type UiState } from "../../api/uiState";
 import { notifyErrorMessage } from "../../components/notify";
 import { errorFields } from "../../lib/log/errors";
 import { log } from "../../log";
+import { useSiteCookies } from "./useSiteCookies";
 import { shortcutAction } from "../../lib/tabs/shortcuts";
 import { siteTarget } from "../../lib/tabs/sites";
 import {
@@ -88,12 +89,18 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   // Ao abrir o app, só a aba ativa carrega.
   const [loaded, setLoaded] = useState<string[]>(initial.activeUrl ? [initial.activeUrl] : []);
   const [reloadKeys, setReloadKeys] = useState<Record<string, number>>({});
+  const siteSettings = useSiteSettings();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const limitsQuery = useTabLimits();
   const limits: TabLimitsValue = limitsQuery.data ?? defaultTabLimits;
 
   useSaveState(state, initial);
+
+  // Lista de abas sempre atual, para o recarregamento por site não depender
+  // de quem chamou.
+  const tabsRef = useRef(state.tabs);
+  tabsRef.current = state.tabs;
 
   // Abre direto na aba que estava na tela ao fechar o app.
   const startedOnSite = useRef(false);
@@ -202,6 +209,21 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     log.info("tab.reload", { url, reason });
     setReloadKeys((prev) => ({ ...prev, [url]: (prev[url] ?? 0) + 1 }));
   }, []);
+
+  // Recarrega as abas de um site só (usado quando a versão do Cifra Club muda).
+  const reloadSites = useCallback(
+    (matches: (url: string) => boolean) => {
+      for (const tab of tabsRef.current) {
+        if (matches(tab.url)) {
+          reload(tab.url, "button");
+        }
+      }
+    },
+    [reload],
+  );
+
+  // O remendo de cookies dos sites embutidos (Etapa 15).
+  useSiteCookies(siteSettings.data?.cifraClubVersion ?? "current", reloadSites);
 
   // Com abas abertas, "Repertório" abre e fecha a gaveta por cima do site.
   const toggleDrawer = useCallback(() => {

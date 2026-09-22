@@ -12,6 +12,13 @@ type ChordSpelling struct {
 	Spelling string `json:"spelling"` // "sharp" | "flat"
 }
 
+// SiteSettings são as preferências dos sites embutidos.
+type SiteSettings struct {
+	// CifraClubVersion: "current" (padrão) ou "legacy" (a versão anterior do
+	// site, com menos propaganda). Aplicada pelo cookie tabpage.
+	CifraClubVersion string `json:"cifraClubVersion"`
+}
+
 // UIState é o estado da área de trabalho que sobrevive ao reiniciar o app.
 type UIState struct {
 	SidebarCollapsed bool      `json:"sidebarCollapsed"`

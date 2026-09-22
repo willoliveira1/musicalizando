@@ -266,3 +266,34 @@ func TestChordSpelling(t *testing.T) {
 		t.Errorf("valor inválido no banco: %s", got)
 	}
 }
+
+func TestSiteSettings(t *testing.T) {
+	env := newTestEnv(t)
+
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\"}\n" {
+		t.Fatalf("padrão = %s", got)
+	}
+
+	if rec := env.do(t, http.MethodPut, "/api/settings/sites", SiteSettings{CifraClubVersion: "legacy"}); rec.Code != http.StatusOK {
+		t.Fatalf("PUT legacy: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"legacy\"}\n" {
+		t.Errorf("depois do PUT = %s", got)
+	}
+
+	rec := env.do(t, http.MethodPut, "/api/settings/sites", map[string]string{"cifraClubVersion": "antiga"})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("valor inválido: status %d", rec.Code)
+	}
+	if _, ok := decode[errorResponse](t, rec).Error.Fields["cifraClubVersion"]; !ok {
+		t.Errorf("erro esperado no campo cifraClubVersion: %s", rec.Body.String())
+	}
+
+	// Valor estragado no banco: volta ao padrão em vez de dar erro.
+	if err := env.store.Set(context.Background(), "sites.cifraclub_version", "xxx"); err != nil {
+		t.Fatal(err)
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\"}\n" {
+		t.Errorf("valor inválido no banco = %s", got)
+	}
+}

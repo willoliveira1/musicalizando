@@ -16,6 +16,7 @@ import (
 	"agrega-musicas/internal/desktop"
 	"agrega-musicas/internal/logging"
 	"agrega-musicas/internal/server"
+	"agrega-musicas/internal/webview"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -50,7 +51,19 @@ func main() {
 
 	desk := &wailsDesktop{}
 
-	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: desk})
+	// Canal de depuração do WebView2, escutando só em 127.0.0.1: é por ele que
+	// a tela instala o remendo que faz os sites embutidos gravarem cookies
+	// (Etapa 15). A validação automática pede uma porta fixa por variável.
+	devToolsPort, ownProfile := appdir.RemoteDebugPort()
+	if !ownProfile {
+		if port, portErr := webview.FreePort(); portErr == nil {
+			devToolsPort = port
+		} else {
+			slog.Warn("sem porta livre para o DevTools; os sites ficam sem cookies", "error", portErr)
+		}
+	}
+
+	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: desk, DevToolsPort: devToolsPort})
 	if err != nil {
 		slog.Error("falha ao montar o servidor", "error", err)
 		log.Fatal(err)
@@ -58,13 +71,22 @@ func main() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	// Validação automática no app real (Playwright via CDP): só com
-	// AGREGA_REMOTE_DEBUG_PORT definida, e com um perfil do WebView2 separado.
 	var windowsOpts application.WindowsOptions
-	if port, ok := appdir.RemoteDebugPort(); ok {
-		windowsOpts.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + strconv.Itoa(port)}
+	if devToolsPort > 0 {
+		windowsOpts.AdditionalBrowserArgs = []string{
+			"--remote-debugging-port=" + strconv.Itoa(devToolsPort),
+			// Só a tela do app pode abrir o canal; conteúdo de site, nunca.
+			"--remote-allow-origins=" + webview.AppOrigin,
+			// Sem separar sites em processos, o script instalado pela tela
+			// alcança as páginas dentro das abas.
+			"--disable-site-isolation-trials",
+			"--disable-features=IsolateOrigins,site-per-process",
+		}
+		slog.Info("webview.devtools", "port", devToolsPort)
+	}
+	// Validação automática no app real: perfil do WebView2 separado.
+	if ownProfile {
 		windowsOpts.WebviewUserDataPath = appdir.WebviewDir(dataDir)
-		slog.Info("depuração remota do WebView2 ligada", "port", port)
 	}
 
 	app := application.New(application.Options{

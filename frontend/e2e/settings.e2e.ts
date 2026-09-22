@@ -22,14 +22,14 @@ async function openSettings(page: Page) {
   await expect(maxOpen(page)).toHaveValue("10");
 }
 
-test("sem nada salvo mostra 10 e 5, e o Backup continua abaixo", async ({ page }) => {
+test("sem nada salvo mostra 10 e 5, com Sites acima e Backup abaixo", async ({ page }) => {
   await openSettings(page);
 
   await expect(maxLoaded(page)).toHaveValue("5");
   await expect(unlimited(page)).not.toBeChecked();
 
   const headings = page.getByRole("heading", { level: 3 });
-  await expect(headings).toHaveText(["Abas", "Backup", "Sobre"]);
+  await expect(headings).toHaveText(["Sites", "Abas", "Backup", "Sobre"]);
 });
 
 test("ligar Sem limite desabilita o número e salva maxOpen null", async ({ page }) => {

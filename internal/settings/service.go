@@ -20,6 +20,7 @@ const (
 	keyMaxLoaded = "tabs.max_loaded"
 	keyUIState   = "ui.state"
 	keySpelling  = "chords.spelling"
+	keyCifraClub = "sites.cifraclub_version"
 	unlimited    = "unlimited"
 
 	DefaultMaxOpen   = 10
@@ -33,11 +34,40 @@ const (
 	SpellingSharp   = "sharp"
 	SpellingFlat    = "flat"
 	DefaultSpelling = SpellingSharp
+
+	CifraClubCurrent = "current"
+	CifraClubLegacy  = "legacy"
 )
 
 type Service struct{ store *Store }
 
 func NewService(store *Store) *Service { return &Service{store: store} }
+
+// Sites devolve as preferências dos sites; valor estragado no banco volta ao padrão.
+func (s *Service) Sites(ctx context.Context) (SiteSettings, error) {
+	raw, ok, err := s.store.Get(ctx, keyCifraClub)
+	if err != nil {
+		return SiteSettings{}, err
+	}
+	if !ok {
+		return SiteSettings{CifraClubVersion: CifraClubCurrent}, nil
+	}
+	if raw != CifraClubCurrent && raw != CifraClubLegacy {
+		slog.Warn("valor inválido em settings", "key", keyCifraClub, "value", raw)
+		return SiteSettings{CifraClubVersion: CifraClubCurrent}, nil
+	}
+	return SiteSettings{CifraClubVersion: raw}, nil
+}
+
+func (s *Service) SetSites(ctx context.Context, in SiteSettings) (SiteSettings, error) {
+	if in.CifraClubVersion != CifraClubCurrent && in.CifraClubVersion != CifraClubLegacy {
+		return SiteSettings{}, apperr.Validation(map[string]string{"cifraClubVersion": "Use current ou legacy"})
+	}
+	if err := s.store.Set(ctx, keyCifraClub, in.CifraClubVersion); err != nil {
+		return SiteSettings{}, err
+	}
+	return in, nil
+}
 
 // ChordSpelling devolve a grafia escolhida; sem valor salvo (ou com valor
 // inválido no banco), devolve sustenido.
