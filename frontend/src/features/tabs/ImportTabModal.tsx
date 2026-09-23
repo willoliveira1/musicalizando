@@ -44,7 +44,7 @@ export function ImportTabModal({ opened, onClose, onConfirm, loading = false }: 
         {result && result.staves.length > 0 && (
           <Stack gap={4}>
             <Text size="sm" fw={500}>
-              Como vai ficar ({result.staves.length} stave{result.staves.length > 1 ? "s" : ""})
+              Como vai ficar ({result.staves.length} pauta{result.staves.length > 1 ? "s" : ""})
             </Text>
             <Code block style={{ whiteSpace: "pre", overflowX: "auto" }}>
               {result.staves

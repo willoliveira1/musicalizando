@@ -112,7 +112,7 @@ export function TabEditor({ doc, cursor, selection, playingStep, tuning, onActio
     staveIndex === cursor.stave &&
     stringIndex === cursor.string &&
     ((segment.kind === "cell" && segment.column === cursor.column) ||
-      (segment.kind === "end" && cursor.column >= columns));
+      (segment.kind === "end" && segment.first === true && cursor.column >= columns));
 
   return (
     <Box
@@ -136,14 +136,14 @@ export function TabEditor({ doc, cursor, selection, playingStep, tuning, onActio
           <div key={staveIndex}>
             <Group gap={4} mb={4}>
               <Text size="sm" c="dimmed" style={{ fontFamily: "inherit" }}>
-                Stave {staveIndex + 1}:
+                Pauta {staveIndex + 1}:
               </Text>
-              <Tooltip label="Excluir stave">
+              <Tooltip label="Excluir pauta">
                 <ActionIcon
                   size="sm"
                   variant="subtle"
                   color="gray"
-                  aria-label={"Excluir stave " + (staveIndex + 1)}
+                  aria-label={"Excluir pauta " + (staveIndex + 1)}
                   onClick={() => onAction({ type: "deleteStave", stave: staveIndex })}
                 >
                   <IconTrash size={14} />
@@ -198,7 +198,7 @@ export function TabEditor({ doc, cursor, selection, playingStep, tuning, onActio
             leftSection={<IconPlus size={14} />}
             onClick={() => onAction({ type: "addStave" })}
           >
-            Stave
+            Pauta
           </Button>
         </Group>
       </Stack>

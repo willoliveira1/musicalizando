@@ -1,5 +1,15 @@
 import { ActionIcon, Badge, Card, Group, Menu, Stack, Text } from "@mantine/core";
-import { IconDotsVertical, IconPencil, IconPlayerPlay, IconStar, IconStarFilled, IconTrash } from "@tabler/icons-react";
+import {
+  IconArrowBackUp,
+  IconDotsVertical,
+  IconEye,
+  IconEyeOff,
+  IconPencil,
+  IconPlayerPlay,
+  IconStar,
+  IconStarFilled,
+  IconTrash,
+} from "@tabler/icons-react";
 import type { Chord, ChordShape } from "../../api/chords";
 import { analyzeShape } from "../../lib/chords/analyze";
 import { displayChordName, type Spelling } from "../../lib/chords/spelling";
@@ -18,6 +28,8 @@ type ChordShapeCardProps = {
   onEdit: (shape: ChordShape) => void;
   onDelete: (shape: ChordShape) => void;
   onPlay: (shape: ChordShape) => void;
+  onToggleHidden: (shape: ChordShape) => void;
+  onRestore: (chord: Chord) => void;
   playLoading?: boolean;
 };
 
@@ -34,6 +46,8 @@ export function ChordShapeCard({
   onEdit,
   onDelete,
   onPlay,
+  onToggleHidden,
+  onRestore,
   playLoading = false,
 }: ChordShapeCardProps) {
   const name = displayChordName(chord.name, spelling);
@@ -52,6 +66,11 @@ export function ChordShapeCard({
             {shape.isCustom && (
               <Badge size="xs" variant="light">
                 Meu
+              </Badge>
+            )}
+            {shape.isHidden && (
+              <Badge size="xs" variant="light" color="gray">
+                Escondida
               </Badge>
             )}
           </Group>
@@ -73,23 +92,34 @@ export function ChordShapeCard({
             >
               {shape.isFavorite ? <IconStarFilled size={16} /> : <IconStar size={16} />}
             </ActionIcon>
-            {shape.isCustom && (
-              <Menu position="bottom-end" withinPortal>
-                <Menu.Target>
-                  <ActionIcon variant="subtle" color="gray" aria-label="Opções do shape">
-                    <IconDotsVertical size={16} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<IconPencil size={14} />} onClick={() => onEdit(shape)}>
-                    Editar
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" aria-label="Opções do shape">
+                  <IconDotsVertical size={16} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item leftSection={<IconPencil size={14} />} onClick={() => onEdit(shape)}>
+                  Editar
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={shape.isHidden ? <IconEye size={14} /> : <IconEyeOff size={14} />}
+                  onClick={() => onToggleHidden(shape)}
+                >
+                  {shape.isHidden ? "Mostrar" : "Esconder"}
+                </Menu.Item>
+                {shape.isCustom && (
+                  <Menu.Item leftSection={<IconArrowBackUp size={14} />} onClick={() => onRestore(chord)}>
+                    Voltar ao original
                   </Menu.Item>
+                )}
+                {shape.isCustom && (
                   <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={() => onDelete(shape)}>
                     Excluir
                   </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            )}
+                )}
+              </Menu.Dropdown>
+            </Menu>
           </Group>
         </Group>
 

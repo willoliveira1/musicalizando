@@ -23,6 +23,8 @@ import {
   useChordSearch,
   useDeleteShape,
   useFavorites,
+  useRestoreChord,
+  useSetHidden,
   useSetFavorite,
   type Chord,
   type ChordShape,
@@ -68,7 +70,8 @@ export function ChordsPage() {
   const select = (next: { root: string; suffix: string }) => setParams(next);
 
   const meta = useChordMeta();
-  const chord = useChord(root, suffix);
+  const [showHidden, setShowHidden] = useState(false);
+  const chord = useChord(root, suffix, showHidden);
   // Só exibição: os dados continuam com sustenido, e a busca aceita as duas grafias.
   const spellingQuery = useChordSpelling();
   const spelling: Spelling = spellingQuery.data?.spelling ?? "sharp";
@@ -83,7 +86,10 @@ export function ChordsPage() {
   const [editorOpen, editor] = useDisclosure(false);
   const [editing, setEditing] = useState<{ chord: Chord; shape: ChordShape } | null>(null);
   const setFavorite = useSetFavorite();
+  const setHidden = useSetHidden();
+  const restoreChord = useRestoreChord();
   const deleteShape = useDeleteShape();
+  const [restoreTarget, setRestoreTarget] = useState<Chord | null>(null);
 
   const openNewShape = () => {
     setEditing(null);
@@ -105,6 +111,12 @@ export function ChordsPage() {
     onEdit: openEdit(c),
     onDelete: setDeleteTarget,
     onPlay: (shape: ChordShape) => void play(shape.frets, playMode),
+    onToggleHidden: (shape: ChordShape) =>
+      setHidden.mutate(
+        { id: shape.id, isHidden: !shape.isHidden },
+        { onSuccess: () => notifySuccess(shape.isHidden ? "Forma visível de novo" : "Forma escondida"), onError: notifyError },
+      ),
+    onRestore: setRestoreTarget,
     playLoading,
   });
 
@@ -178,6 +190,11 @@ export function ChordsPage() {
                   onChange={(value) => setPlayMode(value as PlayMode)}
                 />
                 <Switch
+                  label="Mostrar escondidas"
+                  checked={showHidden}
+                  onChange={(e) => setShowHidden(e.currentTarget.checked)}
+                />
+                <Switch
                   label="Só favoritos"
                   checked={favoritesOnly}
                   onChange={(e) => setFavoritesOnly(e.currentTarget.checked)}
@@ -233,6 +250,36 @@ export function ChordsPage() {
           }
         </QueryState>
       )}
+
+      <Modal opened={restoreTarget !== null} onClose={() => setRestoreTarget(null)} title="Voltar ao original">
+        <Stack>
+          <Text size="sm">
+            As formas de {restoreTarget ? show(restoreTarget.name) : ""} voltam como vêm do dicionário. Suas alterações
+            nesse acorde, inclusive as formas criadas e as escondidas, são perdidas.
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setRestoreTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              color="red"
+              loading={restoreChord.isPending}
+              onClick={() => {
+                if (!restoreTarget) return;
+                restoreChord.mutate(restoreTarget.id, {
+                  onSuccess: () => {
+                    notifySuccess("Acorde de volta ao original");
+                    setRestoreTarget(null);
+                  },
+                  onError: notifyError,
+                });
+              }}
+            >
+              Voltar ao original
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       <Modal opened={deleteTarget !== null} onClose={() => setDeleteTarget(null)} title="Excluir shape">
         <Stack>

@@ -222,7 +222,7 @@ function Editor({ tab }: { tab: Tab }) {
               min={20}
               max={300}
               allowDecimal={false}
-              clampBehavior="strict"
+              clampBehavior="blur"
               value={bpm}
               onChange={(value) => typeof value === "number" && setBpm(value)}
             />

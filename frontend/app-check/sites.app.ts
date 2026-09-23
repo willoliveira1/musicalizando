@@ -31,11 +31,23 @@ async function openBoth(app: AppHandle) {
   await expect(frame(app.page, "Wonderwall — YouTube").locator("video")).toBeAttached();
 }
 
-// Dá play clicando no player (clique de verdade = gesto do usuário).
+// Dá play no botão vermelho do YouTube (clique de verdade = gesto do usuário).
 async function play(page: Page) {
   const yt = frame(page, "Wonderwall — YouTube");
-  await yt.locator("#movie_player").click({ force: true });
-  await expect.poll(() => yt.locator("video").evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+  const botao = yt.locator(".ytp-large-play-button");
+  await expect
+    .poll(
+      async () => {
+        if (await botao.isVisible().catch(() => false)) {
+          await botao.click({ force: true }).catch(() => {});
+        } else {
+          await yt.locator("#movie_player").click({ force: true }).catch(() => {});
+        }
+        return yt.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0);
+      },
+      { timeout: 45_000, intervals: [1000, 2000, 3000] },
+    )
+    .toBe(true);
 }
 
 const videoTime = (page: Page) =>

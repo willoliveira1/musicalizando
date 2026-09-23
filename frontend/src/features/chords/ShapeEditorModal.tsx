@@ -219,7 +219,7 @@ function ShapeEditorForm({
               max={20}
               allowDecimal={false}
               allowNegative={false}
-              clampBehavior="strict"
+              clampBehavior="blur"
               value={start}
               onChange={(value) => typeof value === "number" && setStart(value)}
             />

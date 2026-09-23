@@ -104,3 +104,39 @@ test("renomear, listar e excluir", async ({ page }) => {
 
   await expect(page.getByText("Nenhuma tablatura ainda")).toBeVisible();
 });
+
+test("a tablatura fala em pauta, não em stave", async ({ page }) => {
+  await newTab(page);
+  await page.keyboard.press("5");
+
+  await expect(editor(page)).toContainText("Pauta 1:");
+  await expect(editor(page)).not.toContainText("Stave");
+
+  await page.getByRole("button", { name: "Ver texto" }).click();
+  await expect(tabText(page)).toContainText("Pauta 1:");
+});
+
+test("com o cursor no fim, o destaque tem só um caractere", async ({ page }) => {
+  await newTab(page);
+  await page.keyboard.press("5");
+  await page.keyboard.press("ArrowRight"); // vai para o fim da pauta
+
+  const destacado = editor(page).locator("[data-cursor=true]");
+  await expect(destacado).toHaveCount(1);
+  expect((await destacado.innerText()).length).toBe(1);
+});
+
+test("dá para digitar o BPM sem ele corrigir a cada tecla", async ({ page }) => {
+  await newTab(page);
+  const bpm = page.getByLabel("BPM");
+
+  await bpm.fill("");
+  await bpm.pressSequentially("140");
+  await expect(bpm).toHaveValue("140");
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByText(/^Salvo às/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("BPM")).toHaveValue("140");
+});

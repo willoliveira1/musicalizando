@@ -82,15 +82,56 @@ func TestSeed(t *testing.T) {
 		}
 	}
 
-	// C maior posição 2 do chords-db: pestana na 3ª (relativa 1, baseFret 3).
-	c, err := NewRepository(sqlDB).GetByRootSuffix(ctx, "C", "major")
+	// F maior posição 2 do chords-db: pestana na 3ª (relativa 1, baseFret 3).
+	c, err := NewRepository(sqlDB).GetByRootSuffix(ctx, "F", "major", false)
 	if err != nil || c == nil {
 		t.Fatalf("GetByRootSuffix: %v %v", c, err)
 	}
-	if got := fmt.Sprint(c.Shapes[0].Frets); got != "[-1 3 2 0 1 0]" {
+	if got := fmt.Sprint(c.Shapes[0].Frets); got != "[1 3 3 2 1 1]" {
 		t.Errorf("posição 1 = %s", got)
 	}
-	if got := fmt.Sprint(c.Shapes[1].Frets, c.Shapes[1].Barres); got != "[3 3 5 5 5 3] [3]" {
+	if got := fmt.Sprint(c.Shapes[1].Frets, c.Shapes[1].Barres); got != "[-1 3 3 5 6 5] [3]" {
 		t.Errorf("posição 2 = %s, want casas e pestana absolutas", got)
+	}
+}
+
+func TestSeedAppliesOurFixes(t *testing.T) {
+	sqlDB, err := db.OpenMemory()
+	if err != nil {
+		t.Fatalf("OpenMemory: %v", err)
+	}
+	t.Cleanup(func() { sqlDB.Close() })
+	ctx := context.Background()
+	if err := Seed(ctx, sqlDB); err != nil {
+		t.Fatalf("Seed: %v", err)
+	}
+	repo := NewRepository(sqlDB)
+
+	cases := []struct {
+		root, suffix string
+		position     int
+		frets        string
+	}{
+		{"C", "major", 2, "[0 3 5 5 5 3]"},   // 6ª corda solta
+		{"C#", "major", 2, "[-1 4 6 6 6 4]"}, // 6ª corda abafada
+		{"D", "major", 3, "[-1 5 7 7 7 5]"},  // 6ª corda abafada
+	}
+	for _, c := range cases {
+		chord, err := repo.GetByRootSuffix(ctx, c.root, c.suffix, false)
+		if err != nil || chord == nil {
+			t.Fatalf("%s %s: %v", c.root, c.suffix, err)
+		}
+		if got := fmt.Sprint(chord.Shapes[c.position-1].Frets); got != c.frets {
+			t.Errorf("%s %s posição %d = %s, want %s", c.root, c.suffix, c.position, got, c.frets)
+		}
+	}
+
+	// A correção também vale para "voltar ao original".
+	shapes, err := SeedShapes("C", "major")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(shapes[1].Frets); got != "[0 3 5 5 5 3]" {
+		t.Errorf("SeedShapes C maior posição 2 = %s", got)
 	}
 }

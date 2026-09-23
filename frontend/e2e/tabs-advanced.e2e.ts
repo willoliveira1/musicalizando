@@ -137,7 +137,7 @@ test("importar ASCII cria uma tablatura com o que foi colado", async ({ page }) 
   await page.getByRole("button", { name: "Importar ASCII" }).click();
 
   await page.getByRole("textbox", { name: "Tablatura em texto" }).fill(USER_TEXT);
-  await expect(page.getByText("Como vai ficar (1 stave)")).toBeVisible();
+  await expect(page.getByText("Como vai ficar (1 pauta)")).toBeVisible();
   await page.getByRole("button", { name: "Importar", exact: true }).click();
 
   await expect(page).toHaveURL(/#\/tabs\/\d+$/);

@@ -18,6 +18,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/chord-shapes/{id}", h.updateShape)
 	mux.HandleFunc("DELETE /api/chord-shapes/{id}", h.deleteShape)
 	mux.HandleFunc("PATCH /api/chord-shapes/{id}/favorite", h.setFavorite)
+	mux.HandleFunc("PATCH /api/chord-shapes/{id}/hidden", h.setHidden)
+	mux.HandleFunc("POST /api/chords/{id}/restore", h.restore)
 	mux.HandleFunc("GET /api/chords", h.list)
 	mux.HandleFunc("GET /api/chords/{id}", h.get)
 }
@@ -34,7 +36,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case root != "" && suffix != "":
-		c, err := h.svc.Get(r.Context(), root, suffix)
+		c, err := h.svc.Get(r.Context(), root, suffix, query.Get("includeHidden") == "1")
 		if err != nil {
 			api.WriteError(w, r, err)
 			return
@@ -142,4 +144,37 @@ func (h *Handler) setFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, shape)
+}
+
+func (h *Handler) setHidden(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in HiddenInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	chord, err := h.svc.SetHidden(r.Context(), id, in.IsHidden)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, chord)
+}
+
+func (h *Handler) restore(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	chord, err := h.svc.Restore(r.Context(), id)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, chord)
 }

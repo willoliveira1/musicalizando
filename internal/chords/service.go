@@ -35,13 +35,14 @@ func NewService(repo *Repository) (*Service, error) {
 
 func (s *Service) Meta() Meta { return s.meta }
 
-// Get devolve o acorde com os shapes, ou nil se não existir.
-func (s *Service) Get(ctx context.Context, root, suffix string) (*Chord, error) {
-	return s.repo.GetByRootSuffix(ctx, root, suffix)
+// Get devolve o acorde com os shapes, ou nil se não existir. includeHidden
+// traz também as formas escondidas (a tela usa para poder mostrá-las de novo).
+func (s *Service) Get(ctx context.Context, root, suffix string, includeHidden bool) (*Chord, error) {
+	return s.repo.GetByRootSuffix(ctx, root, suffix, includeHidden)
 }
 
 func (s *Service) ByID(ctx context.Context, id int64) (*Chord, error) {
-	c, err := s.repo.GetByID(ctx, id)
+	c, err := s.repo.GetByID(ctx, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -137,9 +138,10 @@ func (s *Service) CreateShape(ctx context.Context, in ShapeInput) (*Chord, error
 	return s.ByID(ctx, chordID)
 }
 
-// UpdateShape só aceita shapes próprios (os do chords-db não mudam).
+// UpdateShape aceita qualquer forma: editar uma do dicionário a torna sua
+// (dá para voltar ao original pelo acorde).
 func (s *Service) UpdateShape(ctx context.Context, id int64, in ShapeInput) (*Chord, error) {
-	row, err := s.customShape(ctx, id)
+	row, err := s.existingShape(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +189,49 @@ func (s *Service) SetFavorite(ctx context.Context, id int64, favorite bool) (*Sh
 
 func (s *Service) Favorites(ctx context.Context) ([]Chord, error) {
 	return s.repo.Favorites(ctx)
+}
+
+// SetHidden esconde (ou mostra de novo) qualquer forma, sem apagar.
+func (s *Service) SetHidden(ctx context.Context, id int64, hidden bool) (*Chord, error) {
+	row, err := s.existingShape(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetHidden(ctx, id, hidden); err != nil {
+		return nil, err
+	}
+	return s.ByID(ctx, row.ChordID)
+}
+
+// Restore devolve o acorde às formas originais do chords-db: apaga as atuais
+// e carrega de novo as do arquivo embutido.
+func (s *Service) Restore(ctx context.Context, chordID int64) (*Chord, error) {
+	chord, err := s.ByID(ctx, chordID)
+	if err != nil {
+		return nil, err
+	}
+	seed, err := SeedShapes(chord.Root, chord.Suffix)
+	if err != nil {
+		return nil, err
+	}
+	if len(seed) == 0 {
+		return nil, apperr.Conflict("Este acorde não vem do dicionário")
+	}
+	if err := s.repo.ReplaceShapes(ctx, chordID, seed); err != nil {
+		return nil, err
+	}
+	return s.ByID(ctx, chordID)
+}
+
+func (s *Service) existingShape(ctx context.Context, id int64) (*ShapeRow, error) {
+	row, err := s.repo.ShapeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, apperr.NotFound("Shape não encontrado")
+	}
+	return row, nil
 }
 
 func (s *Service) customShape(ctx context.Context, id int64) (*ShapeRow, error) {

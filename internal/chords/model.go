@@ -9,6 +9,7 @@ type Shape struct {
 	Barres     []int `json:"barres"`  // casas absolutas com pestana
 	IsCustom   bool  `json:"isCustom"`
 	IsFavorite bool  `json:"isFavorite"`
+	IsHidden   bool  `json:"isHidden"`
 }
 
 type Chord struct {
@@ -36,6 +37,10 @@ type ShapeInput struct {
 	Frets   []int  `json:"frets"`
 	Fingers []int  `json:"fingers"`
 	Barres  []int  `json:"barres"`
+}
+
+type HiddenInput struct {
+	IsHidden bool `json:"isHidden"`
 }
 
 type FavoriteInput struct {

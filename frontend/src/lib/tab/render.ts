@@ -1,6 +1,6 @@
 import { CONNECTING, STRING_COUNT, type Stave, type TabDocument, TECHNIQUES } from "./model";
 
-export type Segment = { kind: "sep" | "cell" | "end" | "pad"; text: string; column?: number };
+export type Segment = { kind: "sep" | "cell" | "end" | "pad"; text: string; column?: number; first?: boolean };
 export type LineLayout = { stringIndex: number; label: string; segments: Segment[] };
 export type StaveLayout = { lines: LineLayout[] }; // de cima para baixo: stringIndex 5 → 0
 
@@ -45,7 +45,11 @@ export function layoutStave(stave: Stave, tuning: string[], staveWidth: number):
       length += text.length;
     });
 
-    segments.push({ kind: "end", text: END });
+    // Dois segmentos de um caractere: com o cursor no fim, só o primeiro fica
+    // destacado (antes o destaque cobria os dois e virava um bloco largo).
+    END.split("").forEach((char, index) => {
+      segments.push({ kind: "end", text: char, first: index === 0 });
+    });
     length += END.length;
 
     if (length < staveWidth) {
@@ -75,7 +79,7 @@ export function renderTabText(
     parts.push(header.title, `Afinação: ${header.tuningLabel} · BPM: ${header.bpm}`, "", LEGEND, "");
   }
   doc.staves.forEach((stave, i) => {
-    parts.push(`Stave ${i + 1}:`, "", ...staveLines(layoutStave(stave, tuning, doc.staveWidth)), "");
+    parts.push(`Pauta ${i + 1}:`, "", ...staveLines(layoutStave(stave, tuning, doc.staveWidth)), "");
   });
   return parts.join("\n").trimEnd() + "\n";
 }

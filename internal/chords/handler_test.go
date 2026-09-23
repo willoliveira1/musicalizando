@@ -146,11 +146,11 @@ func TestSeedUsesSharpNames(t *testing.T) {
 	_, svc := newTestMux(t)
 	ctx := context.Background()
 
-	c, err := svc.Get(ctx, "D#", "minor")
+	c, err := svc.Get(ctx, "D#", "minor", false)
 	if err != nil || c == nil || c.Name != "D#m" {
 		t.Fatalf("D# menor = %+v (%v)", c, err)
 	}
-	if old, _ := svc.Get(ctx, "Eb", "minor"); old != nil {
+	if old, _ := svc.Get(ctx, "Eb", "minor", false); old != nil {
 		t.Errorf("Eb não deveria existir mais: %+v", old)
 	}
 

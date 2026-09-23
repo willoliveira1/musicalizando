@@ -74,3 +74,60 @@ async function frets(request: APIRequestContext, root: string, suffix: string): 
   const body = (await res.json()) as { items: { shapes: { frets: number[] }[] }[] };
   return body.items[0].shapes.map((s) => s.frets);
 }
+
+test("esconder uma forma do dicionário e mostrar de novo", async ({ page }) => {
+  await page.goto("/#/acordes");
+  const antes = await cards(page).count();
+
+  await cards(page).first().getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Esconder" }).click();
+
+  await expect(page.getByText("Forma escondida")).toBeVisible();
+  await expect(cards(page)).toHaveCount(antes - 1);
+
+  await page.getByRole("switch", { name: "Mostrar escondidas" }).click();
+  await expect(cards(page)).toHaveCount(antes);
+  const escondida = cards(page).filter({ hasText: "Escondida" });
+  await expect(escondida).toHaveCount(1);
+
+  await escondida.getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Mostrar" }).click();
+  await expect(cards(page).filter({ hasText: "Escondida" })).toHaveCount(0);
+});
+
+test("editar uma forma do dicionário e voltar ao original", async ({ page }) => {
+  await page.goto("/#/acordes");
+  const primeiro = cards(page).first();
+  await expect(primeiro.getByRole("img", { name: "C" })).toHaveAttribute("data-frets", "-1,3,2,0,1,0");
+
+  await primeiro.getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
+  const editor = page.getByRole("dialog", { name: "Editar shape" });
+  await editor.getByRole("button", { name: "1ª corda, casa 3", exact: true }).click();
+  await editor.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByText("Shape atualizado")).toBeVisible();
+  await expect(cards(page).filter({ hasText: "Meu" })).toHaveCount(1);
+
+  await cards(page).first().getByRole("button", { name: "Opções do shape" }).click();
+  await page.getByRole("menuitem", { name: "Voltar ao original" }).click();
+  await page.getByRole("dialog", { name: "Voltar ao original" }).getByRole("button", { name: "Voltar ao original" }).click();
+
+  await expect(page.getByText("Acorde de volta ao original")).toBeVisible();
+  await expect(cards(page).filter({ hasText: "Meu" })).toHaveCount(0);
+  await expect(cards(page).first().getByRole("img", { name: "C" })).toHaveAttribute("data-frets", "-1,3,2,0,1,0");
+});
+
+test("a correção combinada aparece no dicionário", async ({ page }) => {
+  // C maior posição 2: 6ª corda solta (035553), decidido com o usuário.
+  await page.goto("/#/acordes");
+  await expect(cards(page).nth(1).getByRole("img", { name: "C" })).toHaveAttribute("data-frets", "0,3,5,5,5,3");
+
+  // C# maior posição 2: 6ª corda abafada (x46664), para não soar Mi natural.
+  await page.goto("/#/acordes?root=C%23&suffix=major");
+  await expect(cards(page).nth(1).getByRole("img", { name: "C#" })).toHaveAttribute("data-frets", "-1,4,6,6,6,4");
+
+  // D maior posição 3: 6ª corda abafada (x57775).
+  await page.goto("/#/acordes?root=D&suffix=major");
+  await expect(cards(page).nth(2).getByRole("img", { name: "D" })).toHaveAttribute("data-frets", "-1,5,7,7,7,5");
+});

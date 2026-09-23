@@ -111,9 +111,10 @@ func Seed(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 		for i, p := range c.Positions {
-			frets, _ := json.Marshal(absoluteAll(p.Frets, p.BaseFret))
-			fingers, _ := json.Marshal(p.Fingers)
-			barres, _ := json.Marshal(absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			frets, _ := json.Marshal(f)
+			fingers, _ := json.Marshal(fg)
+			barres, _ := json.Marshal(br)
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position) VALUES (?, ?, ?, ?, ?)
 			`, chordID, string(frets), string(fingers), string(barres), i); err != nil {
@@ -129,4 +130,32 @@ func orEmpty(v []int) []int {
 		return []int{}
 	}
 	return v
+}
+
+// SeedShape é uma forma como ela vem do chords-db, já com casas absolutas.
+type SeedShape struct {
+	Frets   []int
+	Fingers []int
+	Barres  []int
+}
+
+// SeedShapes devolve as formas originais de um acorde (vazio se o acorde não
+// existir no chords-db, por exemplo um criado pelo usuário).
+func SeedShapes(root, suffix string) ([]SeedShape, error) {
+	data, err := LoadSeed()
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range data.Ordered() {
+		if SharpRoot(c.Key) != root || SharpSuffix(c.Suffix) != suffix {
+			continue
+		}
+		shapes := make([]SeedShape, 0, len(c.Positions))
+		for i, p := range c.Positions {
+			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			shapes = append(shapes, SeedShape{Frets: f, Fingers: fg, Barres: br})
+		}
+		return shapes, nil
+	}
+	return nil, nil
 }

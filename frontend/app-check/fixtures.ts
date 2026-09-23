@@ -2,6 +2,7 @@ import { test as base, expect, chromium, type Browser, type Page } from "@playwr
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
+import net from "node:net";
 import path from "node:path";
 
 // Rodar a partir de frontend/ (npm run test:app).
@@ -9,7 +10,14 @@ const EXE = path.resolve("..", "bin", "agrega-musicas.exe");
 // Uma pasta por teste: os processos do WebView2 ainda seguram arquivos por um
 // instante depois que o app fecha, então as antigas são apagadas quando der.
 const ROOT_DIR = path.join(os.tmpdir(), "agrega-app-check");
-const PORT = 9333;
+// Uma porta por execução: a instância anterior pode demorar a soltar a dela.
+async function freePort(): Promise<number> {
+  const server = net.createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as net.AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
 
 export type AppHandle = {
   page: Page;
@@ -22,8 +30,9 @@ export type AppHandle = {
 };
 
 async function launch(dataDir: string): Promise<{ proc: ChildProcess; browser: Browser; page: Page }> {
+  const port = await freePort();
   const proc = spawn(EXE, [], {
-    env: { ...process.env, AGREGA_DATA_DIR: dataDir, AGREGA_REMOTE_DEBUG_PORT: String(PORT) },
+    env: { ...process.env, AGREGA_DATA_DIR: dataDir, AGREGA_REMOTE_DEBUG_PORT: String(port) },
     stdio: "ignore",
   });
   const deadline = Date.now() + 30_000;
@@ -31,7 +40,7 @@ async function launch(dataDir: string): Promise<{ proc: ChildProcess; browser: B
   let browser: Browser | undefined;
   while (!browser) {
     try {
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     } catch (err) {
       if (Date.now() > deadline) {
         proc.kill();

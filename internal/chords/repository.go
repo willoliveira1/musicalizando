@@ -13,16 +13,16 @@ type Repository struct{ db *sql.DB }
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
 // GetByRootSuffix devolve o acorde com os shapes, ou nil se não existir.
-func (r *Repository) GetByRootSuffix(ctx context.Context, root, suffix string) (*Chord, error) {
-	return r.getOne(ctx, `SELECT id, root, suffix, name FROM chords WHERE root = ? AND suffix = ?`, root, suffix)
+func (r *Repository) GetByRootSuffix(ctx context.Context, root, suffix string, includeHidden bool) (*Chord, error) {
+	return r.getOne(ctx, includeHidden, `SELECT id, root, suffix, name FROM chords WHERE root = ? AND suffix = ?`, root, suffix)
 }
 
 // GetByID devolve o acorde com os shapes, ou nil se não existir.
-func (r *Repository) GetByID(ctx context.Context, id int64) (*Chord, error) {
-	return r.getOne(ctx, `SELECT id, root, suffix, name FROM chords WHERE id = ?`, id)
+func (r *Repository) GetByID(ctx context.Context, id int64, includeHidden bool) (*Chord, error) {
+	return r.getOne(ctx, includeHidden, `SELECT id, root, suffix, name FROM chords WHERE id = ?`, id)
 }
 
-func (r *Repository) getOne(ctx context.Context, query string, args ...any) (*Chord, error) {
+func (r *Repository) getOne(ctx context.Context, includeHidden bool, query string, args ...any) (*Chord, error) {
 	var c Chord
 	err := r.db.QueryRowContext(ctx, query, args...).Scan(&c.ID, &c.Root, &c.Suffix, &c.Name)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -31,7 +31,7 @@ func (r *Repository) getOne(ctx context.Context, query string, args ...any) (*Ch
 	if err != nil {
 		return nil, err
 	}
-	shapes, err := r.shapes(ctx, c.ID)
+	shapes, err := r.shapes(ctx, c.ID, includeHidden)
 	if err != nil {
 		return nil, err
 	}
@@ -39,11 +39,11 @@ func (r *Repository) getOne(ctx context.Context, query string, args ...any) (*Ch
 	return &c, nil
 }
 
-func (r *Repository) shapes(ctx context.Context, chordID int64) ([]Shape, error) {
+func (r *Repository) shapes(ctx context.Context, chordID int64, includeHidden bool) ([]Shape, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, frets, fingers, barres, is_custom, is_favorite
-		FROM chord_shapes WHERE chord_id = ? ORDER BY position, id
-	`, chordID)
+		SELECT id, frets, fingers, barres, is_custom, is_favorite, is_hidden
+		FROM chord_shapes WHERE chord_id = ? AND (is_hidden = 0 OR ?) ORDER BY position, id
+	`, chordID, includeHidden)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (r *Repository) shapes(ctx context.Context, chordID int64) ([]Shape, error)
 	for rows.Next() {
 		var s Shape
 		var frets, fingers, barres string
-		if err := rows.Scan(&s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite); err != nil {
+		if err := rows.Scan(&s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite, &s.IsHidden); err != nil {
 			return nil, err
 		}
 		if err := decodeShapeJSON(&s, frets, fingers, barres); err != nil {
@@ -169,10 +169,17 @@ func (r *Repository) CreateShape(ctx context.Context, root, suffix string, frets
 	return chordID, tx.Commit()
 }
 
+// UpdateShape também marca a forma como sua: editar uma do dicionário passa a
+// valer como forma própria (dá para voltar ao original pelo acorde).
 func (r *Repository) UpdateShape(ctx context.Context, id int64, frets, fingers, barres []int) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ? WHERE id = ?
+		UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ?, is_custom = 1 WHERE id = ?
 	`, toJSON(frets), toJSON(fingers), toJSON(barres), id)
+	return err
+}
+
+func (r *Repository) SetHidden(ctx context.Context, id int64, hidden bool) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE chord_shapes SET is_hidden = ? WHERE id = ?`, hidden, id)
 	return err
 }
 
@@ -191,10 +198,10 @@ func (r *Repository) SetFavorite(ctx context.Context, id int64, favorite bool) e
 func (r *Repository) Favorites(ctx context.Context) ([]Chord, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT c.id, c.root, c.suffix, c.name,
-		       s.id, s.frets, s.fingers, s.barres, s.is_custom, s.is_favorite
+		       s.id, s.frets, s.fingers, s.barres, s.is_custom, s.is_favorite, s.is_hidden
 		FROM chords c
 		JOIN chord_shapes s ON s.chord_id = c.id
-		WHERE s.is_favorite = 1
+		WHERE s.is_favorite = 1 AND s.is_hidden = 0
 		ORDER BY c.name, s.position, s.id
 	`)
 	if err != nil {
@@ -207,7 +214,7 @@ func (r *Repository) Favorites(ctx context.Context) ([]Chord, error) {
 		var c Chord
 		var s Shape
 		var frets, fingers, barres string
-		if err := rows.Scan(&c.ID, &c.Root, &c.Suffix, &c.Name, &s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite); err != nil {
+		if err := rows.Scan(&c.ID, &c.Root, &c.Suffix, &c.Name, &s.ID, &frets, &fingers, &barres, &s.IsCustom, &s.IsFavorite, &s.IsHidden); err != nil {
 			return nil, err
 		}
 		if err := decodeShapeJSON(&s, frets, fingers, barres); err != nil {
@@ -229,4 +236,26 @@ func toJSON(v []int) string {
 	}
 	data, _ := json.Marshal(v)
 	return string(data)
+}
+
+// ReplaceShapes troca todas as formas de um acorde pelas informadas (usado
+// para voltar ao dicionário original).
+func (r *Repository) ReplaceShapes(ctx context.Context, chordID int64, shapes []SeedShape) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM chord_shapes WHERE chord_id = ?`, chordID); err != nil {
+		return err
+	}
+	for i, shape := range shapes {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position) VALUES (?, ?, ?, ?, ?)
+		`, chordID, toJSON(shape.Frets), toJSON(shape.Fingers), toJSON(shape.Barres), i); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

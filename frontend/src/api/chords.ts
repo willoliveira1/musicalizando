@@ -8,6 +8,7 @@ export type ChordShape = {
   barres: number[];
   isCustom: boolean;
   isFavorite: boolean;
+  isHidden: boolean;
 };
 
 export type Chord = {
@@ -32,11 +33,12 @@ export function useChordMeta() {
 }
 
 // O acorde com os shapes, ou null se a combinação não existir.
-export function useChord(root: string, suffix: string) {
+export function useChord(root: string, suffix: string, includeHidden = false) {
   return useQuery({
-    queryKey: ["chords", "by-name", root, suffix],
+    queryKey: ["chords", "by-name", root, suffix, includeHidden],
     queryFn: async () => {
       const params = new URLSearchParams({ root, suffix });
+      if (includeHidden) params.set("includeHidden", "1");
       const data = await api.get<{ items: Chord[] }>(`/chords?${params}`);
       return data.items[0] ?? null;
     },
@@ -92,6 +94,17 @@ export function useSetFavorite() {
   return useChordMutation(({ id, isFavorite }: { id: number; isFavorite: boolean }) =>
     api.patch<ChordShape>(`/chord-shapes/${id}/favorite`, { isFavorite }),
   );
+}
+
+export function useSetHidden() {
+  return useChordMutation(({ id, isHidden }: { id: number; isHidden: boolean }) =>
+    api.patch<Chord>(`/chord-shapes/${id}/hidden`, { isHidden }),
+  );
+}
+
+// Volta o acorde inteiro às formas originais do dicionário.
+export function useRestoreChord() {
+  return useChordMutation((chordId: number) => api.post<Chord>(`/chords/${chordId}/restore`));
 }
 
 export function useFavorites(enabled: boolean) {

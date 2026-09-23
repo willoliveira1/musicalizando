@@ -46,7 +46,7 @@ func TestCreateShapeInExistingChord(t *testing.T) {
 	mux, svc := newTestMux(t)
 	ctx := context.Background()
 
-	before, _ := svc.Get(ctx, "A", "m7")
+	before, _ := svc.Get(ctx, "A", "m7", false)
 	rec := send(t, mux, http.MethodPost, "/api/chord-shapes", validShape())
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, corpo %s", rec.Code, rec.Body.String())
@@ -71,7 +71,7 @@ func TestCreateShapeCreatesChordWhenMissing(t *testing.T) {
 
 	in := validShape()
 	in.Root, in.Suffix = "C", "/A" // combinação que o chords-db não tem
-	if existing, _ := svc.Get(ctx, in.Root, in.Suffix); existing != nil {
+	if existing, _ := svc.Get(ctx, in.Root, in.Suffix, false); existing != nil {
 		t.Fatalf("o acorde não deveria existir antes: %+v", existing)
 	}
 
@@ -126,16 +126,81 @@ func TestCreateShapeValidation(t *testing.T) {
 	}
 }
 
-func TestShapeFromChordsDBCannotBeChanged(t *testing.T) {
+func TestEditingAShapeFromTheDictionaryMakesItYours(t *testing.T) {
 	mux, svc := newTestMux(t)
-	chord, _ := svc.Get(context.Background(), "C", "major")
+	ctx := context.Background()
+	chord, _ := svc.Get(ctx, "C", "major", false)
 	id := chord.Shapes[0].ID
 
-	if rec := send(t, mux, http.MethodPut, fmt.Sprintf("/api/chord-shapes/%d", id), validShape()); rec.Code != http.StatusConflict {
-		t.Errorf("PUT: status = %d, want 409", rec.Code)
+	in := validShape()
+	in.Frets = []int{-1, 3, 2, 0, 1, 3}
+	rec := send(t, mux, http.MethodPut, fmt.Sprintf("/api/chord-shapes/%d", id), in)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT: status = %d, corpo %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(t, mux, http.MethodDelete, fmt.Sprintf("/api/chord-shapes/%d", id), nil); rec.Code != http.StatusConflict {
-		t.Errorf("DELETE: status = %d, want 409", rec.Code)
+	edited := decodeChord(t, rec).Shapes[0]
+	if !edited.IsCustom || fmt.Sprint(edited.Frets) != "[-1 3 2 0 1 3]" {
+		t.Errorf("shape editado = %+v", edited)
+	}
+
+	// Excluir continua barrado nas formas do dicionário que ninguém tocou.
+	intacta := chord.Shapes[1].ID
+	if rec := send(t, mux, http.MethodDelete, fmt.Sprintf("/api/chord-shapes/%d", intacta), nil); rec.Code != http.StatusConflict {
+		t.Errorf("DELETE de forma intacta: status = %d, want 409", rec.Code)
+	}
+	// A editada virou sua, então pode ser excluída.
+	if rec := send(t, mux, http.MethodDelete, fmt.Sprintf("/api/chord-shapes/%d", id), nil); rec.Code != http.StatusNoContent {
+		t.Errorf("DELETE da editada: status = %d, want 204", rec.Code)
+	}
+
+	// Voltar ao original devolve a forma do dicionário.
+	rec = send(t, mux, http.MethodPost, fmt.Sprintf("/api/chords/%d/restore", chord.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore: status = %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	restored := decodeChord(t, rec).Shapes[0]
+	if restored.IsCustom || fmt.Sprint(restored.Frets) != "[-1 3 2 0 1 0]" {
+		t.Errorf("shape restaurado = %+v", restored)
+	}
+}
+
+func TestHiddenShapes(t *testing.T) {
+	mux, svc := newTestMux(t)
+	ctx := context.Background()
+	chord, _ := svc.Get(ctx, "C", "major", false)
+	total := len(chord.Shapes)
+	id := chord.Shapes[0].ID
+
+	if rec := send(t, mux, http.MethodPatch, fmt.Sprintf("/api/chord-shapes/%d/hidden", id), HiddenInput{IsHidden: true}); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH: status = %d, corpo %s", rec.Code, rec.Body.String())
+	}
+
+	visivel, _ := svc.Get(ctx, "C", "major", false)
+	if len(visivel.Shapes) != total-1 {
+		t.Errorf("shapes visíveis = %d, want %d", len(visivel.Shapes), total-1)
+	}
+	comEscondidas, _ := svc.Get(ctx, "C", "major", true)
+	if len(comEscondidas.Shapes) != total {
+		t.Errorf("com escondidas = %d, want %d", len(comEscondidas.Shapes), total)
+	}
+	if !comEscondidas.Shapes[0].IsHidden {
+		t.Errorf("o primeiro shape deveria vir marcado como escondido")
+	}
+
+	// Escondido não aparece nos favoritos.
+	if rec := send(t, mux, http.MethodPatch, fmt.Sprintf("/api/chord-shapes/%d/favorite", id), FavoriteInput{IsFavorite: true}); rec.Code != http.StatusOK {
+		t.Fatalf("favoritar: status = %d", rec.Code)
+	}
+	if items := favoriteItems(t, mux); len(items) != 0 {
+		t.Errorf("favoritos = %+v, want vazio (o shape está escondido)", items)
+	}
+
+	// Mostrar de novo.
+	if rec := send(t, mux, http.MethodPatch, fmt.Sprintf("/api/chord-shapes/%d/hidden", id), HiddenInput{IsHidden: false}); rec.Code != http.StatusOK {
+		t.Fatalf("mostrar: status = %d", rec.Code)
+	}
+	if de, _ := svc.Get(ctx, "C", "major", false); len(de.Shapes) != total {
+		t.Errorf("depois de mostrar = %d shapes, want %d", len(de.Shapes), total)
 	}
 }
 
@@ -161,7 +226,7 @@ func TestUpdateAndDeleteOwnShape(t *testing.T) {
 	if rec := send(t, mux, http.MethodDelete, fmt.Sprintf("/api/chord-shapes/%d", shape.ID), nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("DELETE: status = %d", rec.Code)
 	}
-	after, _ := svc.Get(ctx, "A", "m7")
+	after, _ := svc.Get(ctx, "A", "m7", false)
 	for _, s := range after.Shapes {
 		if s.ID == shape.ID {
 			t.Errorf("o shape %d deveria ter sido excluído", shape.ID)
@@ -177,7 +242,7 @@ func TestFavorites(t *testing.T) {
 	mux, svc := newTestMux(t)
 	ctx := context.Background()
 
-	c, _ := svc.Get(ctx, "C", "major")
+	c, _ := svc.Get(ctx, "C", "major", false)
 	id := c.Shapes[0].ID
 
 	if rec := send(t, mux, http.MethodPatch, fmt.Sprintf("/api/chord-shapes/%d/favorite", id), FavoriteInput{IsFavorite: true}); rec.Code != http.StatusOK {

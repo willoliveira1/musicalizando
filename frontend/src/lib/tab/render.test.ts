@@ -85,15 +85,15 @@ describe("renderTabText", () => {
     expect(lines[0]).toBe("Minha tab");
     expect(lines[1]).toBe("Afinação: Padrão · BPM: 90");
     expect(text).toContain("(h) Hammer On");
-    expect(text).toContain("Stave 1:");
+    expect(text).toContain("Pauta 1:");
     expect(text).toContain("A|--1--3---------12-------------");
   });
 
   it("sem cabeçalho começa no Stave 1 e numera os staves", () => {
     const doc = { ...newDocument(), staveWidth: 30, staves: [golden1, { columns: [] }] };
     const text = renderTabText(doc, STANDARD);
-    expect(text.startsWith("Stave 1:\n")).toBe(true);
-    expect(text).toContain("Stave 2:");
+    expect(text.startsWith("Pauta 1:\n")).toBe(true);
+    expect(text).toContain("Pauta 2:");
     expect(text.endsWith("\n")).toBe(true);
   });
 });
