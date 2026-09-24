@@ -118,3 +118,48 @@ func TestHandlerUpdateInvalid422(t *testing.T) {
 		t.Fatalf("fields = %v, want key links.0.url", body.Error.Fields)
 	}
 }
+
+func TestUpdateStatusOnly(t *testing.T) {
+	mux := http.NewServeMux()
+	newTestHandler(t).Register(mux)
+
+	rec := doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title:  "Wonderwall",
+		Artist: "Oasis",
+		Status: "want_to_learn",
+		Notes:  "com capotraste",
+		Links:  []LinkInput{{URL: "https://www.cifraclub.com.br/oasis/wonderwall/"}},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	var created Song
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/api/songs/" + strconv.FormatInt(created.ID, 10) + "/status"
+	rec = doRequest(t, mux, http.MethodPatch, path, StatusInput{Status: "learned"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+
+	// Só o status muda: título, artista, anotações e links continuam.
+	var updated Song
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != "learned" || updated.Title != "Wonderwall" || updated.Notes != "com capotraste" {
+		t.Fatalf("música = %+v", updated)
+	}
+	if len(updated.Links) != 1 {
+		t.Errorf("links = %+v", updated.Links)
+	}
+
+	if rec := doRequest(t, mux, http.MethodPatch, path, map[string]string{"status": "aprendendo"}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status inválido: %d, want 422", rec.Code)
+	}
+	if rec := doRequest(t, mux, http.MethodPatch, "/api/songs/999999/status", StatusInput{Status: "learned"}); rec.Code != http.StatusNotFound {
+		t.Errorf("id inexistente: %d, want 404", rec.Code)
+	}
+}

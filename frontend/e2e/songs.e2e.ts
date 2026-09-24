@@ -257,3 +257,36 @@ test("com poucas músicas a lista não rola", async ({ request, page }) => {
   const list = await region.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
   expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
 });
+
+test("trocar o status pela lista, sem abrir a edição", async ({ page, request }) => {
+  const res = await request.post(`${TEST_SERVER}/api/songs`, {
+    data: {
+      title: "Wonderwall",
+      artist: "Oasis",
+      status: "want_to_learn",
+      notes: "com capotraste",
+      links: [{ url: "https://www.cifraclub.com.br/oasis/wonderwall/" }],
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+
+  await page.goto("/");
+  const selo = page.getByRole("button", { name: "Status de Wonderwall: Quero aprender" });
+  await expect(selo).toBeVisible();
+
+  await selo.click();
+  await page.getByRole("menuitem", { name: "Aprendida" }).click();
+
+  await expect(page.getByRole("button", { name: "Status de Wonderwall: Aprendida" })).toBeVisible();
+
+  // O resto da música continua igual, e a troca sobrevive ao recarregar.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Status de Wonderwall: Aprendida" })).toBeVisible();
+  const salva = await (await request.get(`${TEST_SERVER}/api/songs`)).json();
+  expect(salva.items[0]).toMatchObject({ status: "learned", notes: "com capotraste" });
+  expect(salva.items[0].links).toHaveLength(1);
+
+  // O filtro por status acompanha.
+  await page.getByText("Aprendidas", { exact: true }).click();
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+});

@@ -15,6 +15,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/songs", h.create)
 	mux.HandleFunc("GET /api/songs/{id}", h.get)
 	mux.HandleFunc("PUT /api/songs/{id}", h.update)
+	mux.HandleFunc("PATCH /api/songs/{id}/status", h.updateStatus)
 	mux.HandleFunc("DELETE /api/songs/{id}", h.delete)
 }
 
@@ -90,4 +91,23 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteNoContent(w)
+}
+
+func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in StatusInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	song, err := h.svc.UpdateStatus(r.Context(), id, in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, song)
 }

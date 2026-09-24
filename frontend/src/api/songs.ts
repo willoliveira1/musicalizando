@@ -89,3 +89,13 @@ export type LinkInfo = {
 export function fetchLinkInfo(url: string) {
   return api.get<LinkInfo>(`/link-info?url=${encodeURIComponent(url)}`);
 }
+
+// Atalho da lista: troca só o status, sem abrir a edição completa.
+export function useUpdateSongStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: SongStatus }) =>
+      api.patch<Song>(`/songs/${id}/status`, { status }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["songs"] }),
+  });
+}

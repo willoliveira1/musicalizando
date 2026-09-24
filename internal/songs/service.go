@@ -55,6 +55,20 @@ func (s *Service) Create(ctx context.Context, in Input) (Song, error) {
 	return s.Get(ctx, id)
 }
 
+// UpdateStatus troca só o status, sem mexer no resto da música.
+func (s *Service) UpdateStatus(ctx context.Context, id int64, in StatusInput) (Song, error) {
+	if !validStatus(in.Status) {
+		return Song{}, apperr.Validation(map[string]string{"status": "Status inválido"})
+	}
+	if err := s.repo.UpdateStatus(ctx, id, in.Status); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Song{}, apperr.NotFound("Música não encontrada")
+		}
+		return Song{}, err
+	}
+	return s.Get(ctx, id)
+}
+
 func (s *Service) Update(ctx context.Context, id int64, in Input) (Song, error) {
 	title, artist, status, notes, links, err := validate(in)
 	if err != nil {

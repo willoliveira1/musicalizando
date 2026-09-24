@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActionIcon, Badge, Button, Group, Modal, Select, SegmentedControl, Stack, Table, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Modal, Select, SegmentedControl, Stack, Table, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useDeleteSong, useSongs, type Song, type SongFilters, type SongStatus } from "../../api/songs";
@@ -10,7 +10,7 @@ import { notifyError, notifySuccess } from "../../components/notify";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { SongFormModal } from "./SongFormModal";
 import { SongLinkButton } from "./SongLinkButton";
-import { statusLabels } from "./labels";
+import { SongStatusMenu } from "./SongStatusMenu";
 
 const statusFilterOptions = [
   { label: "Todas", value: "" },
@@ -182,7 +182,7 @@ function SongsTable({
             </Table.Td>
             <Table.Td>{song.artist}</Table.Td>
             <Table.Td>
-              <Badge color={statusLabels[song.status].color}>{statusLabels[song.status].text}</Badge>
+              <SongStatusMenu song={song} />
             </Table.Td>
             <Table.Td>
               <Group gap="xs">

@@ -33,6 +33,11 @@ type Input struct {
 	Links  []LinkInput `json:"links"`
 }
 
+// StatusInput é o corpo do atalho de trocar o status pela lista.
+type StatusInput struct {
+	Status string `json:"status"`
+}
+
 type LinkInput struct {
 	URL string `json:"url"`
 }

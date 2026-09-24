@@ -228,3 +228,22 @@ func orEmpty(links []SongLink) []SongLink {
 	}
 	return links
 }
+
+// UpdateStatus troca só o status (a lista do Repertório muda pelo selo, sem
+// abrir a edição completa). Devolve sql.ErrNoRows se a música não existir.
+func (r *Repository) UpdateStatus(ctx context.Context, id int64, status string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE songs SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?
+	`, status, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
