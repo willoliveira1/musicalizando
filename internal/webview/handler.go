@@ -1,6 +1,7 @@
 package webview
 
 import (
+	"log/slog"
 	"net/http"
 
 	"agrega-musicas/internal/api"
@@ -14,7 +15,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/webview", h.get)
 }
 
-// get nunca dá erro: sem canal, a tela segue sem o remendo de cookies.
+// get nunca dá erro: sem canal, a tela segue sem o remendo de cookies e sem o
+// tema escuro nos sites.
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	api.WriteJSON(w, http.StatusOK, map[string]string{"wsUrl": h.svc.WSURL(r.Context())})
+	page := h.svc.WSURL(r.Context())
+	browser := h.svc.BrowserWSURL(r.Context())
+	slog.Info("webview.devtools", "page", page != "", "browser", browser != "")
+	api.WriteJSON(w, http.StatusOK, map[string]string{"wsUrl": page, "browserWsUrl": browser})
 }

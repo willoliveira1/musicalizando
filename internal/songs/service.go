@@ -9,11 +9,15 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"agrega-musicas/internal/apperr"
 	"agrega-musicas/internal/linkinfo"
 	"agrega-musicas/internal/textnorm"
 )
+
+// maxGenreLen é o tamanho máximo do estilo musical, em caracteres.
+const maxGenreLen = 40
 
 type Service struct{ repo *Repository }
 
@@ -23,11 +27,53 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Song, error) {
 	if f.Status != "" && !validStatus(f.Status) {
 		return nil, apperr.BadRequest("status inválido")
 	}
-	if f.Sort != "" && f.Sort != "artist" && f.Sort != "title" && f.Sort != "recent" {
-		return nil, apperr.BadRequest("ordenação inválida")
-	}
 	f.Q = textnorm.Normalize(f.Q)
 	return s.repo.List(ctx, f)
+}
+
+// Genres lista os estilos já usados, para sugerir na edição e no menu da lista.
+func (s *Service) Genres(ctx context.Context) ([]string, error) {
+	return s.repo.Genres(ctx)
+}
+
+// UpdateGenre troca só o estilo, sem mexer no resto da música.
+func (s *Service) UpdateGenre(ctx context.Context, id int64, in GenreInput) (Song, error) {
+	genre, err := s.normalizeGenre(ctx, in.Genre)
+	if err != nil {
+		return Song{}, err
+	}
+	if err := s.repo.UpdateGenre(ctx, id, genre); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Song{}, apperr.NotFound("Música não encontrada")
+		}
+		return Song{}, err
+	}
+	return s.Get(ctx, id)
+}
+
+// normalizeGenre recorta espaços, confere o tamanho e reaproveita a grafia de
+// um estilo equivalente que já exista ("rock" vira o "Rock" já cadastrado),
+// para o mesmo estilo não virar dois na lista.
+func (s *Service) normalizeGenre(ctx context.Context, raw string) (string, error) {
+	genre := strings.TrimSpace(raw)
+	if genre == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(genre) > maxGenreLen {
+		return "", apperr.Validation(map[string]string{"genre": fmt.Sprintf("Máximo de %d caracteres", maxGenreLen)})
+	}
+
+	existing, err := s.repo.Genres(ctx)
+	if err != nil {
+		return "", err
+	}
+	wanted := textnorm.Normalize(genre)
+	for _, e := range existing {
+		if textnorm.Normalize(e) == wanted {
+			return e, nil
+		}
+	}
+	return genre, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (Song, error) {
@@ -42,17 +88,36 @@ func (s *Service) Get(ctx context.Context, id int64) (Song, error) {
 }
 
 func (s *Service) Create(ctx context.Context, in Input) (Song, error) {
-	title, artist, status, notes, links, err := validate(in)
+	row, links, err := s.prepare(ctx, in)
 	if err != nil {
 		return Song{}, err
 	}
 
-	searchText := textnorm.Normalize(title + " " + artist)
-	id, err := s.repo.Create(ctx, title, artist, status, notes, searchText, links)
+	id, err := s.repo.Create(ctx, row, links)
 	if err != nil {
 		return Song{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+// prepare valida a entrada e monta a linha pronta para gravar.
+func (s *Service) prepare(ctx context.Context, in Input) (fields, []linkRow, error) {
+	title, artist, status, notes, links, err := validate(in)
+	if err != nil {
+		return fields{}, nil, err
+	}
+	genre, err := s.normalizeGenre(ctx, in.Genre)
+	if err != nil {
+		return fields{}, nil, err
+	}
+	return fields{
+		Title:      title,
+		Artist:     artist,
+		Status:     status,
+		Genre:      genre,
+		Notes:      notes,
+		SearchText: textnorm.Normalize(title + " " + artist),
+	}, links, nil
 }
 
 // UpdateStatus troca só o status, sem mexer no resto da música.
@@ -70,13 +135,12 @@ func (s *Service) UpdateStatus(ctx context.Context, id int64, in StatusInput) (S
 }
 
 func (s *Service) Update(ctx context.Context, id int64, in Input) (Song, error) {
-	title, artist, status, notes, links, err := validate(in)
+	row, links, err := s.prepare(ctx, in)
 	if err != nil {
 		return Song{}, err
 	}
 
-	searchText := textnorm.Normalize(title + " " + artist)
-	if err := s.repo.Update(ctx, id, title, artist, status, notes, searchText, links); err != nil {
+	if err := s.repo.Update(ctx, id, row, links); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Song{}, apperr.NotFound("Música não encontrada")
 		}

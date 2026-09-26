@@ -11,7 +11,17 @@ type Repository struct{ db *sql.DB }
 
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
-func (r *Repository) Create(ctx context.Context, title, artist, status, notes, searchText string, links []linkRow) (int64, error) {
+// fields são os dados de uma música já validados, prontos para gravar.
+type fields struct {
+	Title      string
+	Artist     string
+	Status     string
+	Genre      string
+	Notes      string
+	SearchText string
+}
+
+func (r *Repository) Create(ctx context.Context, f fields, links []linkRow) (int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -19,9 +29,9 @@ func (r *Repository) Create(ctx context.Context, title, artist, status, notes, s
 	defer tx.Rollback()
 
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO songs (title, artist, status, notes, search_text)
-		VALUES (?, ?, ?, ?, ?)
-	`, title, artist, status, notes, searchText)
+		INSERT INTO songs (title, artist, status, genre, notes, search_text)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, f.Title, f.Artist, f.Status, f.Genre, f.Notes, f.SearchText)
 	if err != nil {
 		return 0, err
 	}
@@ -42,7 +52,7 @@ func (r *Repository) Create(ctx context.Context, title, artist, status, notes, s
 
 // Update substitui os dados e os links da música id. Retorna sql.ErrNoRows
 // se a música não existir.
-func (r *Repository) Update(ctx context.Context, id int64, title, artist, status, notes, searchText string, links []linkRow) error {
+func (r *Repository) Update(ctx context.Context, id int64, f fields, links []linkRow) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -51,10 +61,10 @@ func (r *Repository) Update(ctx context.Context, id int64, title, artist, status
 
 	res, err := tx.ExecContext(ctx, `
 		UPDATE songs
-		SET title = ?, artist = ?, status = ?, notes = ?, search_text = ?,
+		SET title = ?, artist = ?, status = ?, genre = ?, notes = ?, search_text = ?,
 		    updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
 		WHERE id = ?
-	`, title, artist, status, notes, searchText, id)
+	`, f.Title, f.Artist, f.Status, f.Genre, f.Notes, f.SearchText, id)
 	if err != nil {
 		return err
 	}
@@ -112,9 +122,9 @@ func (r *Repository) Delete(ctx context.Context, id int64) error {
 func (r *Repository) Get(ctx context.Context, id int64) (Song, error) {
 	var s Song
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, title, artist, status, notes, created_at, updated_at
+		SELECT id, title, artist, status, genre, notes, created_at, updated_at
 		FROM songs WHERE id = ?
-	`, id).Scan(&s.ID, &s.Title, &s.Artist, &s.Status, &s.Notes, &s.CreatedAt, &s.UpdatedAt)
+	`, id).Scan(&s.ID, &s.Title, &s.Artist, &s.Status, &s.Genre, &s.Notes, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		return Song{}, err
 	}
@@ -129,7 +139,7 @@ func (r *Repository) Get(ctx context.Context, id int64) (Song, error) {
 }
 
 func (r *Repository) List(ctx context.Context, f Filter) ([]Song, error) {
-	query := "SELECT id, title, artist, status, notes, created_at, updated_at FROM songs"
+	query := "SELECT id, title, artist, status, genre, notes, created_at, updated_at FROM songs"
 
 	var conds []string
 	var args []any
@@ -144,7 +154,7 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Song, error) {
 	if len(conds) > 0 {
 		query += " WHERE " + strings.Join(conds, " AND ")
 	}
-	query += " ORDER BY " + sortClause(f.Sort)
+	query += " ORDER BY " + sortClause(f.Sort, f.Dir)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -156,7 +166,7 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Song, error) {
 	ids := []int64{}
 	for rows.Next() {
 		var s Song
-		if err := rows.Scan(&s.ID, &s.Title, &s.Artist, &s.Status, &s.Notes, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Title, &s.Artist, &s.Status, &s.Genre, &s.Notes, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
 		songList = append(songList, s)
@@ -177,14 +187,34 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Song, error) {
 	return songList, nil
 }
 
-func sortClause(sort string) string {
+// sortClause monta o ORDER BY da listagem. A tela ordena clicando nos
+// cabeçalhos da tabela; valor desconhecido cai no padrão (artista, crescente).
+// O desempate é sempre pelo nome da música.
+func sortClause(sort, dir string) string {
+	desc := dir == "desc"
+	order := func(expr string) string {
+		if desc {
+			return expr + " DESC"
+		}
+		return expr + " ASC"
+	}
+
 	switch sort {
 	case "title":
-		return "title COLLATE NOCASE"
-	case "recent":
-		return "updated_at DESC"
+		return order("title COLLATE NOCASE")
+	case "status":
+		// Na ordem do aprendizado, não em ordem alfabética.
+		return order(`CASE status
+			WHEN 'none' THEN 0
+			WHEN 'want_to_learn' THEN 1
+			WHEN 'learning' THEN 2
+			WHEN 'learned' THEN 3
+			ELSE 4 END`) + ", title COLLATE NOCASE"
+	case "genre":
+		// Sem estilo fica sempre no fim, nos dois sentidos.
+		return "genre = '' ASC, " + order("genre COLLATE NOCASE") + ", title COLLATE NOCASE"
 	default:
-		return "artist COLLATE NOCASE, title COLLATE NOCASE"
+		return order("artist COLLATE NOCASE") + ", title COLLATE NOCASE"
 	}
 }
 
@@ -227,6 +257,47 @@ func orEmpty(links []SongLink) []SongLink {
 		return []SongLink{}
 	}
 	return links
+}
+
+// UpdateGenre troca só o estilo musical (menu da coluna Estilo). Devolve
+// sql.ErrNoRows se a música não existir.
+func (r *Repository) UpdateGenre(ctx context.Context, id int64, genre string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE songs SET genre = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?
+	`, genre, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// Genres lista os estilos já usados, sem repetir e sem o vazio, em ordem
+// alfabética (sem diferenciar maiúsculas).
+func (r *Repository) Genres(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT genre FROM songs WHERE genre <> '' ORDER BY genre COLLATE NOCASE
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	genres := []string{}
+	for rows.Next() {
+		var genre string
+		if err := rows.Scan(&genre); err != nil {
+			return nil, err
+		}
+		genres = append(genres, genre)
+	}
+	return genres, rows.Err()
 }
 
 // UpdateStatus troca só o status (a lista do Repertório muda pelo selo, sem

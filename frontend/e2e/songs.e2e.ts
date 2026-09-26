@@ -95,16 +95,14 @@ test("buscar, filtrar por status e ordenar", async ({ request, page }) => {
   await page.getByText("Todas", { exact: true }).click();
   await expect(page.locator("table tbody tr")).toHaveCount(3);
 
-  await page.getByRole("combobox", { name: "Ordenar por" }).click();
-  await page.getByRole("option", { name: "Artista" }).click();
+  // A ordenação é pelos cabeçalhos da tabela (Etapa 16).
   await expect(page.locator("table tbody tr")).toHaveText([
     /Tempo Perdido/,
     /Anna Júlia/,
     /Wonderwall/,
   ]);
 
-  await page.getByRole("combobox", { name: "Ordenar por" }).click();
-  await page.getByRole("option", { name: "Nome" }).click();
+  await page.getByRole("columnheader", { name: "Música" }).getByRole("button").click();
   await expect(page.locator("table tbody tr")).toHaveText([
     /Anna Júlia/,
     /Tempo Perdido/,
@@ -315,4 +313,123 @@ test("música sem status aparece no filtro e pode ser classificada", async ({ pa
 
   // Saiu do filtro "Sem status" porque agora tem um.
   await expect(page.getByText("Nenhuma música encontrada")).toBeVisible();
+});
+
+// --- Estilo musical e ordenação pelos cabeçalhos (Etapa 16) ---
+
+async function criarMusica(
+  request: import("@playwright/test").APIRequestContext,
+  data: { title: string; artist: string; status?: string; genre?: string },
+) {
+  const res = await request.post(`${TEST_SERVER}/api/songs`, {
+    data: {
+      status: "learning",
+      genre: "",
+      notes: "",
+      links: [{ url: `https://www.cifraclub.com.br/${encodeURIComponent(data.title)}/` }],
+      ...data,
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+}
+
+test("o estilo musical é escolhido pelo menu da lista", async ({ page, request }) => {
+  await criarMusica(request, { title: "Wonderwall", artist: "Oasis", genre: "Rock" });
+  await criarMusica(request, { title: "Drive", artist: "Incubus" });
+
+  await page.goto("/");
+  // Cada troca fecha o menu; esperar por isso antes do próximo clique, senão
+  // o clique seguinte só fecharia o menu que ficou aberto.
+  const menuFechado = () => expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Estilo de Wonderwall: Rock" })).toBeVisible();
+
+  // Música sem estilo mostra um traço.
+  const semEstilo = page.getByRole("button", { name: "Estilo de Drive: sem estilo" });
+  await expect(semEstilo).toBeVisible();
+
+  // Escolher um estilo que já existe.
+  await semEstilo.click();
+  await page.getByRole("menuitem", { name: "Rock", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Estilo de Drive: Rock" })).toBeVisible();
+  await menuFechado();
+
+  // Criar um estilo novo.
+  await page.getByRole("button", { name: "Estilo de Drive: Rock" }).click();
+  await page.getByRole("menuitem", { name: "Novo estilo…" }).click();
+  await page.getByLabel("Nome do estilo").fill("Funk Rock");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("button", { name: "Estilo de Drive: Funk Rock" })).toBeVisible();
+  await menuFechado();
+
+  // O estilo novo passa a ser oferecido para as outras músicas.
+  await page.getByRole("button", { name: "Estilo de Wonderwall: Rock" }).click();
+  await page.getByRole("menuitem", { name: "Funk Rock" }).click();
+  await expect(page.getByRole("button", { name: "Estilo de Wonderwall: Funk Rock" })).toBeVisible();
+  await menuFechado();
+
+  // Limpar volta para sem estilo, e a troca sobrevive ao recarregar.
+  await page.getByRole("button", { name: "Estilo de Drive: Funk Rock" }).click();
+  await page.getByRole("menuitem", { name: "Limpar" }).click();
+  await expect(page.getByRole("button", { name: "Estilo de Drive: sem estilo" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Estilo de Drive: sem estilo" })).toBeVisible();
+});
+
+test("o estilo também é editável no formulário, sugerindo os já usados", async ({ page, request }) => {
+  await criarMusica(request, { title: "Wonderwall", artist: "Oasis", genre: "Rock" });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Editar" }).click();
+  // O rótulo também pertence à lista de sugestões: pegar o campo pelo papel.
+  const campo = page.getByRole("combobox", { name: "Estilo musical" });
+  await expect(campo).toHaveValue("Rock");
+
+  // O campo sugere o que já existe...
+  await campo.fill("");
+  await campo.click();
+  await expect(page.getByRole("option", { name: "Rock" })).toBeVisible();
+
+  // ...e aceita um estilo novo.
+  await campo.fill("Britpop");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("button", { name: "Estilo de Wonderwall: Britpop" })).toBeVisible();
+});
+
+test("os cabeçalhos ordenam crescente e decrescente", async ({ page, request }) => {
+  await criarMusica(request, { title: "Creep", artist: "Radiohead", status: "learned", genre: "Rock" });
+  await criarMusica(request, { title: "Bolero", artist: "Zeca", status: "none" });
+  await criarMusica(request, { title: "Asa Branca", artist: "Luiz Gonzaga", status: "want_to_learn", genre: "Baião" });
+
+  await page.goto("/");
+  const linhas = page.locator("table tbody tr");
+  const cabecalho = (nome: string) => page.getByRole("columnheader", { name: nome });
+  const ordenarPor = (nome: string) => cabecalho(nome).getByRole("button");
+
+  // O padrão é por artista, crescente.
+  await expect(linhas).toHaveText([/Asa Branca/, /Creep/, /Bolero/]);
+  await expect(cabecalho("Artista")).toHaveAttribute("aria-sort", "ascending");
+  await expect(cabecalho("Música")).toHaveAttribute("aria-sort", "none");
+
+  await ordenarPor("Música").click();
+  await expect(linhas).toHaveText([/Asa Branca/, /Bolero/, /Creep/]);
+  await expect(cabecalho("Música")).toHaveAttribute("aria-sort", "ascending");
+
+  // Clicar de novo na mesma coluna inverte.
+  await ordenarPor("Música").click();
+  await expect(linhas).toHaveText([/Creep/, /Bolero/, /Asa Branca/]);
+  await expect(cabecalho("Música")).toHaveAttribute("aria-sort", "descending");
+
+  // Status vai na ordem do aprendizado, não na alfabética.
+  await ordenarPor("Status").click();
+  await expect(linhas).toHaveText([/Bolero/, /Asa Branca/, /Creep/]);
+  await expect(cabecalho("Status")).toHaveAttribute("aria-sort", "ascending");
+  await ordenarPor("Status").click();
+  await expect(linhas).toHaveText([/Creep/, /Asa Branca/, /Bolero/]);
+
+  // Estilo: quem não tem fica no fim nos dois sentidos.
+  await ordenarPor("Estilo").click();
+  await expect(linhas).toHaveText([/Asa Branca/, /Creep/, /Bolero/]);
+  await ordenarPor("Estilo").click();
+  await expect(linhas).toHaveText([/Creep/, /Asa Branca/, /Bolero/]);
+  await expect(cabecalho("Estilo")).toHaveAttribute("aria-sort", "descending");
 });

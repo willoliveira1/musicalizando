@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Spelling } from "../lib/chords/spelling";
 import type { CifraClubVersion } from "../lib/sites/cookiePatch";
+import type { DarkTheme } from "../lib/sites/darkTheme";
 import { api } from "./client";
 
 export type TabLimits = {
@@ -41,7 +42,7 @@ export function useUpdateChordSpelling() {
   });
 }
 
-export type SiteSettings = { cifraClubVersion: CifraClubVersion };
+export type SiteSettings = { cifraClubVersion: CifraClubVersion; darkTheme: DarkTheme };
 
 export function useSiteSettings() {
   return useQuery({
@@ -54,8 +55,7 @@ export function useSiteSettings() {
 export function useUpdateSiteSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (cifraClubVersion: CifraClubVersion) =>
-      api.put<SiteSettings>("/settings/sites", { cifraClubVersion }),
+    mutationFn: (sites: SiteSettings) => api.put<SiteSettings>("/settings/sites", sites),
     onSuccess: (data) => queryClient.setQueryData(["settings", "sites"], data),
   });
 }

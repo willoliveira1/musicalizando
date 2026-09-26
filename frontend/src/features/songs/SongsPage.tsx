@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { ActionIcon, Button, Group, Modal, Select, SegmentedControl, Stack, Table, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Modal, SegmentedControl, Stack, Table, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconChevronDown, IconChevronUp, IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useDeleteSong, useSongs, type Song, type SongFilters, type SongStatus } from "../../api/songs";
+import {
+  ariaSort,
+  defaultSongSort,
+  nextSongSort,
+  type SongSort,
+  type SongSortColumn,
+} from "../../lib/songs/sorting";
 import { EmptyState } from "../../components/EmptyState";
 import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
@@ -10,6 +17,7 @@ import { notifyError, notifySuccess } from "../../components/notify";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { SongFormModal } from "./SongFormModal";
 import { SongLinkButton } from "./SongLinkButton";
+import { SongGenreMenu } from "./SongGenreMenu";
 import { SongStatusMenu } from "./SongStatusMenu";
 
 const statusFilterOptions = [
@@ -20,17 +28,19 @@ const statusFilterOptions = [
   { label: "Aprendidas", value: "learned" },
 ];
 
-const sortOptions = [
-  { value: "artist", label: "Artista" },
-  { value: "title", label: "Nome" },
-  { value: "recent", label: "Recentes" },
+// Colunas que ordenam, na ordem em que aparecem na tabela.
+const sortableColumns: { column: SongSortColumn; label: string }[] = [
+  { column: "title", label: "Música" },
+  { column: "artist", label: "Artista" },
+  { column: "status", label: "Status" },
+  { column: "genre", label: "Estilo" },
 ];
 
 export function SongsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [status, setStatus] = useState<SongStatus | "">("");
-  const [sort, setSort] = useState<SongFilters["sort"]>("artist");
+  const [sort, setSort] = useState<SongSort>(defaultSongSort);
   const [formTarget, setFormTarget] = useState<Song | "new" | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Song | null>(null);
 
@@ -64,14 +74,6 @@ export function SongsPage() {
               onChange={(value) => setStatus(value as SongStatus | "")}
               data={statusFilterOptions}
             />
-            <Select
-              aria-label="Ordenar por"
-              data={sortOptions}
-              value={sort}
-              onChange={(value) => setSort((value as SongFilters["sort"]) ?? "artist")}
-              allowDeselect={false}
-              w={160}
-            />
           </Group>
         }
       >
@@ -80,6 +82,8 @@ export function SongsPage() {
             <SongsTable
               songs={data.items}
               hasFilters={debouncedSearch !== "" || status !== ""}
+              sort={sort}
+              onSort={(column) => setSort((current) => nextSongSort(current, column))}
               onCreateFirst={() => setFormTarget("new")}
               onEdit={(song) => setFormTarget(song)}
               onDelete={(song) => setDeleteTarget(song)}
@@ -129,12 +133,16 @@ export function SongsPage() {
 function SongsTable({
   songs,
   hasFilters,
+  sort,
+  onSort,
   onCreateFirst,
   onEdit,
   onDelete,
 }: {
   songs: Song[];
   hasFilters: boolean;
+  sort: SongSort;
+  onSort: (column: SongSortColumn) => void;
   onCreateFirst: () => void;
   onEdit: (song: Song) => void;
   onDelete: (song: Song) => void;
@@ -161,9 +169,19 @@ function SongsTable({
     <Table highlightOnHover stickyHeader>
       <Table.Thead>
         <Table.Tr>
-          <Table.Th>Música</Table.Th>
-          <Table.Th>Artista</Table.Th>
-          <Table.Th>Status</Table.Th>
+          {sortableColumns.map(({ column, label }) => (
+            <Table.Th key={column} aria-sort={ariaSort(sort, column)}>
+              <UnstyledButton onClick={() => onSort(column)} style={{ cursor: "pointer" }}>
+                <Group gap={4} wrap="nowrap">
+                  <Text size="sm" fw={700}>
+                    {label}
+                  </Text>
+                  {sort.column === column &&
+                    (sort.dir === "asc" ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />)}
+                </Group>
+              </UnstyledButton>
+            </Table.Th>
+          ))}
           <Table.Th>Links</Table.Th>
           <Table.Th />
         </Table.Tr>
@@ -185,6 +203,9 @@ function SongsTable({
             <Table.Td>{song.artist}</Table.Td>
             <Table.Td>
               <SongStatusMenu song={song} />
+            </Table.Td>
+            <Table.Td>
+              <SongGenreMenu song={song} />
             </Table.Td>
             <Table.Td>
               <Group gap="xs">

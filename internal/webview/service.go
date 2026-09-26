@@ -71,6 +71,35 @@ func (s *Service) WSURL(ctx context.Context) string {
 	return ""
 }
 
+// BrowserWSURL devolve o canal do próprio navegador (/devtools/browser/...).
+// É por ele que a tela alcança os outros alvos — as janelas coladas dos sites
+// que proíbem ser embutidos (Etapa 16). Vazio = sem depuração ligada.
+func (s *Service) BrowserWSURL(ctx context.Context) string {
+	if s.baseURL == "" {
+		return ""
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/json/version", nil)
+	if err != nil {
+		return ""
+	}
+	res, err := s.client.Do(req)
+	if err != nil {
+		slog.Warn("não foi possível falar com o DevTools", "error", err)
+		return ""
+	}
+	defer res.Body.Close()
+
+	var version struct {
+		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&version); err != nil {
+		slog.Warn("resposta inesperada do DevTools", "error", err)
+		return ""
+	}
+	return version.WebSocketDebuggerURL
+}
+
 // FreePort pede ao sistema uma porta livre em 127.0.0.1.
 func FreePort() (int, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

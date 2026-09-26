@@ -3,6 +3,7 @@ package songs
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"agrega-musicas/internal/apperr"
@@ -240,4 +241,145 @@ func TestNotFound(t *testing.T) {
 
 	err = svc.Delete(ctx, 999)
 	wantAppErrKind(t, err, apperr.KindNotFound)
+}
+
+// --- Estilo musical e ordenação (Etapa 16) ---
+
+func criar(t *testing.T, svc *Service, title, artist, status, genre string) Song {
+	t.Helper()
+	song, err := svc.Create(context.Background(), Input{
+		Title: title, Artist: artist, Status: status, Genre: genre,
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/" + title}},
+	})
+	if err != nil {
+		t.Fatalf("Create %s: %v", title, err)
+	}
+	return song
+}
+
+func titulos(songs []Song) []string {
+	out := make([]string, len(songs))
+	for i, s := range songs {
+		out[i] = s.Title
+	}
+	return out
+}
+
+func TestGenreNoCadastro(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	// Espaços em volta são recortados; sem estilo continua vazio.
+	song := criar(t, svc, "Wonderwall", "Oasis", StatusLearning, "  Rock  ")
+	if song.Genre != "Rock" {
+		t.Errorf("genre = %q, want Rock", song.Genre)
+	}
+	if sem := criar(t, svc, "Creep", "Radiohead", StatusLearning, ""); sem.Genre != "" {
+		t.Errorf("sem estilo virou %q", sem.Genre)
+	}
+
+	// O mesmo estilo escrito diferente reaproveita a grafia já cadastrada.
+	outra := criar(t, svc, "Live Forever", "Oasis", StatusLearning, "rock")
+	if outra.Genre != "Rock" {
+		t.Errorf("grafia = %q, want Rock (a que já existia)", outra.Genre)
+	}
+	// Inclusive sem acento: "sertanejo" e "Sertanejo" são o mesmo estilo.
+	criar(t, svc, "Evidências", "Chitãozinho", StatusLearning, "Sertanejo")
+	seAcento := criar(t, svc, "Fio de Cabelo", "Chitãozinho", StatusLearning, "sertanejo")
+	if seAcento.Genre != "Sertanejo" {
+		t.Errorf("grafia = %q, want Sertanejo", seAcento.Genre)
+	}
+
+	genres, err := svc.Genres(ctx)
+	if err != nil {
+		t.Fatalf("Genres: %v", err)
+	}
+	if len(genres) != 2 || genres[0] != "Rock" || genres[1] != "Sertanejo" {
+		t.Errorf("genres = %v, want [Rock Sertanejo]", genres)
+	}
+
+	// Tamanho máximo.
+	_, err = svc.Create(ctx, Input{
+		Title: "X", Artist: "Y", Genre: strings.Repeat("a", maxGenreLen+1),
+		Links: []LinkInput{{URL: "https://example.com"}},
+	})
+	wantFieldError(t, err, "genre")
+}
+
+func TestUpdateGenre(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	song := criar(t, svc, "Wonderwall", "Oasis", StatusLearning, "Rock")
+	trocada, err := svc.UpdateGenre(ctx, song.ID, GenreInput{Genre: "Britpop"})
+	if err != nil {
+		t.Fatalf("UpdateGenre: %v", err)
+	}
+	if trocada.Genre != "Britpop" {
+		t.Errorf("genre = %q", trocada.Genre)
+	}
+	// O resto da música fica intacto.
+	if trocada.Title != song.Title || trocada.Artist != song.Artist || trocada.Status != song.Status || len(trocada.Links) != 1 {
+		t.Errorf("a troca de estilo mexeu no resto: %+v", trocada)
+	}
+
+	// Limpar o estilo.
+	limpa, err := svc.UpdateGenre(ctx, song.ID, GenreInput{Genre: ""})
+	if err != nil || limpa.Genre != "" {
+		t.Errorf("limpar: genre = %q, err = %v", limpa.Genre, err)
+	}
+
+	if _, err := svc.UpdateGenre(ctx, 9999, GenreInput{Genre: "Rock"}); err == nil {
+		t.Error("id inexistente devia dar erro")
+	} else {
+		wantAppErrKind(t, err, apperr.KindNotFound)
+	}
+
+	_, err = svc.UpdateGenre(ctx, song.ID, GenreInput{Genre: strings.Repeat("a", maxGenreLen+1)})
+	wantFieldError(t, err, "genre")
+}
+
+func TestOrdenacaoPorCadaColuna(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	criar(t, svc, "Creep", "Radiohead", StatusLearned, "Rock")
+	criar(t, svc, "Bolero", "Zeca", StatusNone, "")
+	criar(t, svc, "Asa Branca", "Luiz Gonzaga", StatusWantToLearn, "Baião")
+	criar(t, svc, "Dança", "Ana", StatusLearning, "pop")
+
+	casos := []struct {
+		sort, dir string
+		want      []string
+	}{
+		{"title", "asc", []string{"Asa Branca", "Bolero", "Creep", "Dança"}},
+		{"title", "desc", []string{"Dança", "Creep", "Bolero", "Asa Branca"}},
+		{"artist", "asc", []string{"Dança", "Asa Branca", "Creep", "Bolero"}},
+		{"artist", "desc", []string{"Bolero", "Creep", "Asa Branca", "Dança"}},
+		// Status na ordem do aprendizado, não alfabética.
+		{"status", "asc", []string{"Bolero", "Asa Branca", "Dança", "Creep"}},
+		{"status", "desc", []string{"Creep", "Dança", "Asa Branca", "Bolero"}},
+		// Sem estilo fica no fim nos dois sentidos.
+		{"genre", "asc", []string{"Asa Branca", "Dança", "Creep", "Bolero"}},
+		{"genre", "desc", []string{"Creep", "Dança", "Asa Branca", "Bolero"}},
+		// Parâmetro desconhecido cai no padrão (artista, crescente).
+		{"bogus", "bogus", []string{"Dança", "Asa Branca", "Creep", "Bolero"}},
+		{"", "", []string{"Dança", "Asa Branca", "Creep", "Bolero"}},
+	}
+	for _, c := range casos {
+		songs, err := svc.List(ctx, Filter{Sort: c.sort, Dir: c.dir})
+		if err != nil {
+			t.Fatalf("List %s %s: %v", c.sort, c.dir, err)
+		}
+		got := titulos(songs)
+		if len(got) != len(c.want) {
+			t.Fatalf("sort=%s dir=%s: %v", c.sort, c.dir, got)
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("sort=%s dir=%s: ordem = %v, want %v", c.sort, c.dir, got, c.want)
+				break
+			}
+		}
+	}
 }

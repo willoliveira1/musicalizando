@@ -13,9 +13,12 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/songs", h.list)
 	mux.HandleFunc("POST /api/songs", h.create)
+	// Vem antes de {id} por ser um caminho literal (o mux escolhe o mais específico).
+	mux.HandleFunc("GET /api/songs/genres", h.genres)
 	mux.HandleFunc("GET /api/songs/{id}", h.get)
 	mux.HandleFunc("PUT /api/songs/{id}", h.update)
 	mux.HandleFunc("PATCH /api/songs/{id}/status", h.updateStatus)
+	mux.HandleFunc("PATCH /api/songs/{id}/genre", h.updateGenre)
 	mux.HandleFunc("DELETE /api/songs/{id}", h.delete)
 }
 
@@ -24,6 +27,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Q:      r.URL.Query().Get("q"),
 		Status: r.URL.Query().Get("status"),
 		Sort:   r.URL.Query().Get("sort"),
+		Dir:    r.URL.Query().Get("dir"),
 	}
 	items, err := h.svc.List(r.Context(), f)
 	if err != nil {
@@ -110,4 +114,32 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) updateGenre(w http.ResponseWriter, r *http.Request) {
+	id, err := api.PathID(r, "id")
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	var in GenreInput
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	song, err := h.svc.UpdateGenre(r.Context(), id, in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) genres(w http.ResponseWriter, r *http.Request) {
+	genres, err := h.svc.Genres(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]any{"items": genres})
 }

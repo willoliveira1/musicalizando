@@ -21,6 +21,7 @@ const (
 	keyUIState   = "ui.state"
 	keySpelling  = "chords.spelling"
 	keyCifraClub = "sites.cifraclub_version"
+	keyDarkTheme = "sites.dark_theme"
 	unlimited    = "unlimited"
 
 	DefaultMaxOpen   = 10
@@ -37,6 +38,9 @@ const (
 
 	CifraClubCurrent = "current"
 	CifraClubLegacy  = "legacy"
+
+	DarkThemeOff = "off"
+	DarkThemeOn  = "on"
 )
 
 type Service struct{ store *Store }
@@ -45,25 +49,50 @@ func NewService(store *Store) *Service { return &Service{store: store} }
 
 // Sites devolve as preferências dos sites; valor estragado no banco volta ao padrão.
 func (s *Service) Sites(ctx context.Context) (SiteSettings, error) {
-	raw, ok, err := s.store.Get(ctx, keyCifraClub)
+	sites := SiteSettings{CifraClubVersion: CifraClubCurrent, DarkTheme: DarkThemeOff}
+
+	version, ok, err := s.store.Get(ctx, keyCifraClub)
 	if err != nil {
 		return SiteSettings{}, err
 	}
-	if !ok {
-		return SiteSettings{CifraClubVersion: CifraClubCurrent}, nil
+	if ok {
+		if version == CifraClubCurrent || version == CifraClubLegacy {
+			sites.CifraClubVersion = version
+		} else {
+			slog.Warn("valor inválido em settings", "key", keyCifraClub, "value", version)
+		}
 	}
-	if raw != CifraClubCurrent && raw != CifraClubLegacy {
-		slog.Warn("valor inválido em settings", "key", keyCifraClub, "value", raw)
-		return SiteSettings{CifraClubVersion: CifraClubCurrent}, nil
+
+	dark, ok, err := s.store.Get(ctx, keyDarkTheme)
+	if err != nil {
+		return SiteSettings{}, err
 	}
-	return SiteSettings{CifraClubVersion: raw}, nil
+	if ok {
+		if dark == DarkThemeOff || dark == DarkThemeOn {
+			sites.DarkTheme = dark
+		} else {
+			slog.Warn("valor inválido em settings", "key", keyDarkTheme, "value", dark)
+		}
+	}
+
+	return sites, nil
 }
 
 func (s *Service) SetSites(ctx context.Context, in SiteSettings) (SiteSettings, error) {
 	if in.CifraClubVersion != CifraClubCurrent && in.CifraClubVersion != CifraClubLegacy {
 		return SiteSettings{}, apperr.Validation(map[string]string{"cifraClubVersion": "Use current ou legacy"})
 	}
+	// Campo novo (Etapa 16): quem não manda nada fica com o padrão.
+	if in.DarkTheme == "" {
+		in.DarkTheme = DarkThemeOff
+	}
+	if in.DarkTheme != DarkThemeOff && in.DarkTheme != DarkThemeOn {
+		return SiteSettings{}, apperr.Validation(map[string]string{"darkTheme": "Use on ou off"})
+	}
 	if err := s.store.Set(ctx, keyCifraClub, in.CifraClubVersion); err != nil {
+		return SiteSettings{}, err
+	}
+	if err := s.store.Set(ctx, keyDarkTheme, in.DarkTheme); err != nil {
 		return SiteSettings{}, err
 	}
 	return in, nil

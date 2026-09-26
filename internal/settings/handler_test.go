@@ -270,14 +270,14 @@ func TestChordSpelling(t *testing.T) {
 func TestSiteSettings(t *testing.T) {
 	env := newTestEnv(t)
 
-	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\"}\n" {
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\",\"darkTheme\":\"off\"}\n" {
 		t.Fatalf("padrão = %s", got)
 	}
 
 	if rec := env.do(t, http.MethodPut, "/api/settings/sites", SiteSettings{CifraClubVersion: "legacy"}); rec.Code != http.StatusOK {
 		t.Fatalf("PUT legacy: status %d, corpo %s", rec.Code, rec.Body.String())
 	}
-	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"legacy\"}\n" {
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"legacy\",\"darkTheme\":\"off\"}\n" {
 		t.Errorf("depois do PUT = %s", got)
 	}
 
@@ -293,7 +293,35 @@ func TestSiteSettings(t *testing.T) {
 	if err := env.store.Set(context.Background(), "sites.cifraclub_version", "xxx"); err != nil {
 		t.Fatal(err)
 	}
-	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\"}\n" {
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"current\",\"darkTheme\":\"off\"}\n" {
+		t.Errorf("valor inválido no banco = %s", got)
+	}
+}
+
+// Tema escuro nos sites (Etapa 16): mora nas mesmas rotas da versão do site.
+func TestSiteDarkTheme(t *testing.T) {
+	env := newTestEnv(t)
+
+	if rec := env.do(t, http.MethodPut, "/api/settings/sites", SiteSettings{CifraClubVersion: "legacy", DarkTheme: "on"}); rec.Code != http.StatusOK {
+		t.Fatalf("PUT on: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"legacy\",\"darkTheme\":\"on\"}\n" {
+		t.Errorf("depois do PUT = %s", got)
+	}
+
+	rec := env.do(t, http.MethodPut, "/api/settings/sites", map[string]string{"cifraClubVersion": "current", "darkTheme": "escuro"})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("valor inválido: status %d", rec.Code)
+	}
+	if _, ok := decode[errorResponse](t, rec).Error.Fields["darkTheme"]; !ok {
+		t.Errorf("erro esperado no campo darkTheme: %s", rec.Body.String())
+	}
+
+	// Valor estragado no banco: volta ao padrão em vez de dar erro.
+	if err := env.store.Set(context.Background(), "sites.dark_theme", "xxx"); err != nil {
+		t.Fatal(err)
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/sites", nil).Body.String(); got != "{\"cifraClubVersion\":\"legacy\",\"darkTheme\":\"off\"}\n" {
 		t.Errorf("valor inválido no banco = %s", got)
 	}
 }

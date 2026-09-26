@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SongSort } from "../lib/songs/sorting";
 import { api } from "./client";
 
 export type SongStatus = "none" | "want_to_learn" | "learning" | "learned";
@@ -15,6 +16,7 @@ export type Song = {
   title: string;
   artist: string;
   status: SongStatus;
+  genre: string; // "" = sem estilo
   notes: string;
   links: SongLink[];
   createdAt: string;
@@ -25,6 +27,7 @@ export type SongInput = {
   title: string;
   artist: string;
   status: SongStatus | "";
+  genre: string;
   notes: string;
   links: { url: string }[];
 };
@@ -32,14 +35,15 @@ export type SongInput = {
 export type SongFilters = {
   q: string;
   status: SongStatus | "";
-  sort: "artist" | "title" | "recent";
+  sort: SongSort;
 };
 
 function toQuery(filters: SongFilters): string {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
   if (filters.status) params.set("status", filters.status);
-  if (filters.sort) params.set("sort", filters.sort);
+  params.set("sort", filters.sort.column);
+  params.set("dir", filters.sort.dir);
   const qs = params.toString();
   return qs ? `?${qs}` : "";
 }
@@ -88,6 +92,23 @@ export type LinkInfo = {
 
 export function fetchLinkInfo(url: string) {
   return api.get<LinkInfo>(`/link-info?url=${encodeURIComponent(url)}`);
+}
+
+// Estilos já usados, para sugerir no formulário e no menu da lista.
+export function useSongGenres() {
+  return useQuery({
+    queryKey: ["songs", "genres"],
+    queryFn: () => api.get<{ items: string[] }>("/songs/genres"),
+  });
+}
+
+// Atalho da lista: troca só o estilo musical.
+export function useUpdateSongGenre() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, genre }: { id: number; genre: string }) => api.patch<Song>(`/songs/${id}/genre`, { genre }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["songs"] }),
+  });
 }
 
 // Atalho da lista: troca só o status, sem abrir a edição completa.

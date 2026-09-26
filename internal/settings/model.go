@@ -17,6 +17,9 @@ type SiteSettings struct {
 	// CifraClubVersion: "current" (padrão) ou "legacy" (a versão anterior do
 	// site, com menos propaganda). Aplicada pelo cookie tabpage.
 	CifraClubVersion string `json:"cifraClubVersion"`
+	// DarkTheme: "off" (padrão) ou "on". Ligado, o app diz aos sites que o
+	// usuário prefere tema escuro; quem tem tema escuro passa a abrir escuro.
+	DarkTheme string `json:"darkTheme"`
 }
 
 // UIState é o estado da área de trabalho que sobrevive ao reiniciar o app.

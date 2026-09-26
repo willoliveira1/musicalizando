@@ -1,5 +1,5 @@
-import { Card, SegmentedControl, Stack, Text, Title } from "@mantine/core";
-import { useSiteSettings, useUpdateSiteSettings } from "../../api/settings";
+import { Card, SegmentedControl, Stack, Switch, Text, Title } from "@mantine/core";
+import { useSiteSettings, useUpdateSiteSettings, type SiteSettings } from "../../api/settings";
 import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
 import type { CifraClubVersion } from "../../lib/sites/cookiePatch";
@@ -9,12 +9,9 @@ export function SiteSettingsCard() {
   const sites = useSiteSettings();
   const update = useUpdateSiteSettings();
 
-  const change = (version: CifraClubVersion) =>
-    update.mutate(version, {
-      onSuccess: () => {
-        log.info("settings.cifraclub_version", { version });
-        notifySuccess("Versão do Cifra Club salva");
-      },
+  const save = (next: SiteSettings, message: string) =>
+    update.mutate(next, {
+      onSuccess: () => notifySuccess(message),
       onError: notifyError,
     });
 
@@ -24,24 +21,46 @@ export function SiteSettingsCard() {
         <Title order={3}>Sites</Title>
         <QueryState query={sites}>
           {(data) => (
-            <Stack gap={6}>
-              <Text size="sm" fw={500}>
-                Cifra Club
-              </Text>
-              <SegmentedControl
-                aria-label="Versão do Cifra Club"
-                w={320}
-                data={[
-                  { value: "current", label: "Versão atual" },
-                  { value: "legacy", label: "Versão anterior" },
-                ]}
-                value={data.cifraClubVersion}
-                onChange={(value) => change(value as CifraClubVersion)}
-              />
-              <Text size="xs" c="dimmed">
-                A versão anterior tem menos propaganda e a barra de ferramentas na lateral. A troca vale na próxima vez
-                que a página carregar.
-              </Text>
+            <Stack gap="md">
+              <Stack gap={6}>
+                <Text size="sm" fw={500}>
+                  Cifra Club
+                </Text>
+                <SegmentedControl
+                  aria-label="Versão do Cifra Club"
+                  w={320}
+                  data={[
+                    { value: "current", label: "Versão atual" },
+                    { value: "legacy", label: "Versão anterior" },
+                  ]}
+                  value={data.cifraClubVersion}
+                  onChange={(value) => {
+                    const cifraClubVersion = value as CifraClubVersion;
+                    log.info("settings.cifraclub_version", { version: cifraClubVersion });
+                    save({ ...data, cifraClubVersion }, "Versão do Cifra Club salva");
+                  }}
+                />
+                <Text size="xs" c="dimmed">
+                  A versão anterior tem menos propaganda e a barra de ferramentas na lateral. A troca vale na próxima
+                  vez que a página carregar.
+                </Text>
+              </Stack>
+
+              <Stack gap={6}>
+                <Switch
+                  label="Forçar tema escuro nos sites"
+                  checked={data.darkTheme === "on"}
+                  onChange={(event) => {
+                    const darkTheme = event.currentTarget.checked ? "on" : "off";
+                    log.info("settings.site_dark_theme", { darkTheme });
+                    save({ ...data, darkTheme }, darkTheme === "on" ? "Tema escuro ligado" : "Tema escuro desligado");
+                  }}
+                />
+                <Text size="xs" c="dimmed">
+                  Os sites que têm tema escuro passam a abrir escuros. Onde o site não tem tema escuro, nada muda. Vale
+                  na próxima vez que a página carregar.
+                </Text>
+              </Stack>
             </Stack>
           )}
         </QueryState>

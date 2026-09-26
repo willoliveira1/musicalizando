@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 
-// Canal DevTools da própria tela: wsUrl vazio = sem depuração (navegador
-// comum dos testes), e aí os sites embutidos ficam sem cookies.
-export type Devtools = { wsUrl: string };
+// Canais DevTools: wsUrl é o da própria tela (remendo de cookies) e
+// browserWsUrl é o do navegador, por onde o tema escuro alcança também as
+// janelas coladas. Vazios = sem depuração (navegador comum dos testes).
+export type Devtools = { wsUrl: string; browserWsUrl: string };
 
 export function useDevtools() {
   return useQuery({

@@ -2,6 +2,7 @@ import { ActionIcon, Box, Button, Group, Paper, ScrollArea, Stack, Text, TextInp
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconList, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { defaultSongSort } from "../../lib/songs/sorting";
 import { useSongs, type Song } from "../../api/songs";
 import { EmptyState } from "../../components/EmptyState";
 import { QueryState } from "../../components/QueryState";
@@ -50,7 +51,7 @@ function DrawerContent() {
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [creating, setCreating] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const songsQuery = useSongs({ q: debouncedSearch, status: "", sort: "artist" });
+  const songsQuery = useSongs({ q: debouncedSearch, status: "", sort: defaultSongSort });
 
   useEffect(() => {
     searchRef.current?.focus();

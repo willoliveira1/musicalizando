@@ -26,6 +26,7 @@ export type SongFormErrors = {
   title?: string;
   artist?: string;
   status?: string;
+  genre?: string;
   notes?: string;
   links?: string;
   linkUrls: Record<number, string>;
@@ -44,7 +45,7 @@ export function mapSongErrors(fields?: Record<string, string>): SongFormErrors {
       result.linkUrls[Number(match[1])] = message;
       continue;
     }
-    if (key === "title" || key === "artist" || key === "status" || key === "notes" || key === "links") {
+    if (key === "title" || key === "artist" || key === "status" || key === "genre" || key === "notes" || key === "links") {
       result[key] = message;
     }
   }

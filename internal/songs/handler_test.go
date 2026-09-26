@@ -163,3 +163,59 @@ func TestUpdateStatusOnly(t *testing.T) {
 		t.Errorf("id inexistente: %d, want 404", rec.Code)
 	}
 }
+
+// Rotas do estilo musical (Etapa 16). O caminho literal /genres não pode ser
+// engolido por /{id}.
+func TestHandlerGenres(t *testing.T) {
+	h := newTestHandler(t)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	if rec := doRequest(t, mux, http.MethodGet, "/api/songs/genres", nil); rec.Code != http.StatusOK {
+		t.Fatalf("lista vazia: status %d, corpo %s", rec.Code, rec.Body.String())
+	} else if rec.Body.String() != "{\"items\":[]}\n" {
+		t.Errorf("sem músicas, genres = %s", rec.Body.String())
+	}
+
+	criado := doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title: "Wonderwall", Artist: "Oasis", Genre: "Rock",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/oasis/wonderwall/"}},
+	})
+	if criado.Code != http.StatusCreated {
+		t.Fatalf("POST: status %d, corpo %s", criado.Code, criado.Body.String())
+	}
+	var song Song
+	if err := json.Unmarshal(criado.Body.Bytes(), &song); err != nil {
+		t.Fatal(err)
+	}
+	if song.Genre != "Rock" {
+		t.Errorf("genre no POST = %q", song.Genre)
+	}
+
+	var lista struct {
+		Items []string `json:"items"`
+	}
+	rec := doRequest(t, mux, http.MethodGet, "/api/songs/genres", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &lista); err != nil {
+		t.Fatal(err)
+	}
+	if len(lista.Items) != 1 || lista.Items[0] != "Rock" {
+		t.Errorf("genres = %v", lista.Items)
+	}
+
+	path := "/api/songs/" + strconv.FormatInt(song.ID, 10) + "/genre"
+	trocada := doRequest(t, mux, http.MethodPatch, path, GenreInput{Genre: "Britpop"})
+	if trocada.Code != http.StatusOK {
+		t.Fatalf("PATCH genre: status %d, corpo %s", trocada.Code, trocada.Body.String())
+	}
+	if err := json.Unmarshal(trocada.Body.Bytes(), &song); err != nil {
+		t.Fatal(err)
+	}
+	if song.Genre != "Britpop" {
+		t.Errorf("genre depois do PATCH = %q", song.Genre)
+	}
+
+	if rec := doRequest(t, mux, http.MethodPatch, "/api/songs/9999/genre", GenreInput{Genre: "Rock"}); rec.Code != http.StatusNotFound {
+		t.Errorf("id inexistente: status %d", rec.Code)
+	}
+}

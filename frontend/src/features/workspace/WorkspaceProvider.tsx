@@ -10,6 +10,7 @@ import { notifyErrorMessage } from "../../components/notify";
 import { errorFields } from "../../lib/log/errors";
 import { log } from "../../log";
 import { useSiteCookies } from "./useSiteCookies";
+import { useSiteTheme } from "./useSiteTheme";
 import { shortcutAction } from "../../lib/tabs/shortcuts";
 import { siteTarget } from "../../lib/tabs/sites";
 import {
@@ -210,7 +211,8 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     setReloadKeys((prev) => ({ ...prev, [url]: (prev[url] ?? 0) + 1 }));
   }, []);
 
-  // Recarrega as abas de um site só (usado quando a versão do Cifra Club muda).
+  // Recarrega as abas que casam com o filtro (usado quando a versão do Cifra
+  // Club ou o tema escuro dos sites muda).
   const reloadSites = useCallback(
     (matches: (url: string) => boolean) => {
       for (const tab of tabsRef.current) {
@@ -224,6 +226,9 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
 
   // O remendo de cookies dos sites embutidos (Etapa 15).
   useSiteCookies(siteSettings.data?.cifraClubVersion ?? "current", reloadSites);
+
+  // O tema escuro dos sites (Etapa 16).
+  useSiteTheme(siteSettings.data?.darkTheme ?? "off", reloadSites);
 
   // Com abas abertas, "Repertório" abre e fecha a gaveta por cima do site.
   const toggleDrawer = useCallback(() => {

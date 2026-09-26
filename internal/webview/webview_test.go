@@ -91,3 +91,62 @@ func TestFreePort(t *testing.T) {
 		t.Errorf("baseURL não usou a porta %d", port)
 	}
 }
+
+// fakeDevToolsFull responde /json/list e /json/version, como o WebView2.
+func fakeDevToolsFull(t *testing.T, list, version string) *Service {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/json/list":
+			_, _ = w.Write([]byte(list))
+		case "/json/version":
+			_, _ = w.Write([]byte(version))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	svc := NewService(1)
+	svc.baseURL = server.URL
+	return svc
+}
+
+// O canal do próprio navegador é o que alcança as janelas coladas (Etapa 16).
+func TestBrowserWSURL(t *testing.T) {
+	svc := fakeDevToolsFull(t, `[]`, `{"Browser":"Edge","webSocketDebuggerUrl":"ws://browser"}`)
+	if got := svc.BrowserWSURL(context.Background()); got != "ws://browser" {
+		t.Errorf("browserWsUrl = %q, want ws://browser", got)
+	}
+
+	if got := NewService(0).BrowserWSURL(context.Background()); got != "" {
+		t.Errorf("sem porta o browserWsUrl deveria ser vazio, veio %q", got)
+	}
+	if got := fakeDevToolsFull(t, `[]`, `nao é json`).BrowserWSURL(context.Background()); got != "" {
+		t.Errorf("resposta inválida deveria dar vazio, veio %q", got)
+	}
+
+	fora := NewService(1)
+	fora.baseURL = "http://127.0.0.1:1" // ninguém escutando
+	if got := fora.BrowserWSURL(context.Background()); got != "" {
+		t.Errorf("DevTools fora do ar deveria dar vazio, veio %q", got)
+	}
+}
+
+func TestHandlerEntregaOsDoisCanais(t *testing.T) {
+	mux := http.NewServeMux()
+	svc := fakeDevToolsFull(t,
+		`[{"type":"page","url":"http://wails.localhost/","webSocketDebuggerUrl":"ws://app"}]`,
+		`{"webSocketDebuggerUrl":"ws://browser"}`)
+	NewHandler(svc).Register(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/webview", nil))
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["wsUrl"] != "ws://app" || body["browserWsUrl"] != "ws://browser" {
+		t.Errorf("corpo = %s", rec.Body.String())
+	}
+}

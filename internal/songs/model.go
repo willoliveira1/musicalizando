@@ -10,10 +10,12 @@ const (
 
 // Song é a representação pública (JSON) de uma música do repertório.
 type Song struct {
-	ID        int64      `json:"id"`
-	Title     string     `json:"title"`
-	Artist    string     `json:"artist"`
-	Status    string     `json:"status"`
+	ID     int64  `json:"id"`
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
+	Status string `json:"status"`
+	// Genre é o estilo musical; "" = sem estilo.
+	Genre     string     `json:"genre"`
 	Notes     string     `json:"notes"`
 	Links     []SongLink `json:"links"`
 	CreatedAt string     `json:"createdAt"`
@@ -31,6 +33,7 @@ type Input struct {
 	Title  string      `json:"title"`
 	Artist string      `json:"artist"`
 	Status string      `json:"status"`
+	Genre  string      `json:"genre"`
 	Notes  string      `json:"notes"`
 	Links  []LinkInput `json:"links"`
 }
@@ -38,6 +41,11 @@ type Input struct {
 // StatusInput é o corpo do atalho de trocar o status pela lista.
 type StatusInput struct {
 	Status string `json:"status"`
+}
+
+// GenreInput é o corpo do atalho de trocar o estilo pela lista.
+type GenreInput struct {
+	Genre string `json:"genre"`
 }
 
 type LinkInput struct {
@@ -48,7 +56,11 @@ type LinkInput struct {
 type Filter struct {
 	Q      string
 	Status string
-	Sort   string
+	// Sort: title, artist, status ou genre. Dir: asc ou desc. Valor
+	// desconhecido cai no padrão (artist, asc) — a lista nunca quebra por
+	// causa de um parâmetro ruim.
+	Sort string
+	Dir  string
 }
 
 // linkRow é o link já validado, pronto para gravar (provider calculado,

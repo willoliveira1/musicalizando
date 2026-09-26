@@ -1,8 +1,28 @@
 import { useEffect, useState } from "react";
-import { ActionIcon, Button, Group, Loader, Modal, Select, Stack, Text, Textarea, TextInput } from "@mantine/core";
+import {
+  ActionIcon,
+  Autocomplete,
+  Button,
+  Group,
+  Loader,
+  Modal,
+  Select,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from "@mantine/core";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { ApiError } from "../../api/client";
-import { fetchLinkInfo, useCreateSong, useUpdateSong, type Song, type SongInput, type SongStatus } from "../../api/songs";
+import {
+  fetchLinkInfo,
+  useCreateSong,
+  useSongGenres,
+  useUpdateSong,
+  type Song,
+  type SongInput,
+  type SongStatus,
+} from "../../api/songs";
 import { notifySuccess } from "../../components/notify";
 import { statusLabels } from "./labels";
 import { applyLinkInfo, isHttpUrl, mapSongErrors, type SongFormErrors } from "./songForm";
@@ -22,11 +42,13 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [status, setStatus] = useState<SongStatus>("learning");
+  const [genre, setGenre] = useState("");
   const [notes, setNotes] = useState("");
   const [links, setLinks] = useState<string[]>([""]);
   const [errors, setErrors] = useState<SongFormErrors>({ linkUrls: {} });
   const [linkInfoLoading, setLinkInfoLoading] = useState(false);
 
+  const genres = useSongGenres();
   const createSong = useCreateSong();
   const updateSong = useUpdateSong();
   const saving = createSong.isPending || updateSong.isPending;
@@ -37,12 +59,14 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
       setTitle(song.title);
       setArtist(song.artist);
       setStatus(song.status);
+      setGenre(song.genre);
       setNotes(song.notes);
       setLinks(song.links.length > 0 ? song.links.map((l) => l.url) : [""]);
     } else {
       setTitle("");
       setArtist("");
       setStatus("learning");
+      setGenre("");
       setNotes("");
       setLinks([""]);
     }
@@ -83,6 +107,7 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
       title,
       artist,
       status,
+      genre,
       notes,
       links: links.filter((url) => url.trim() !== "").map((url) => ({ url })),
     };
@@ -160,6 +185,15 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
           onChange={(value) => setStatus((value as SongStatus) ?? "learning")}
           error={errors.status}
           allowDeselect={false}
+        />
+        <Autocomplete
+          label="Estilo musical"
+          placeholder="Rock, Blues, MPB…"
+          description="Escolha um estilo já usado ou digite um novo."
+          data={genres.data?.items ?? []}
+          value={genre}
+          onChange={setGenre}
+          error={errors.genre}
         />
         <Textarea
           label="Anotações"
