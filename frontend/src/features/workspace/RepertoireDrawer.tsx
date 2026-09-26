@@ -6,6 +6,7 @@ import { defaultSongSort } from "../../lib/songs/sorting";
 import { useSongs, type Song } from "../../api/songs";
 import { EmptyState } from "../../components/EmptyState";
 import { QueryState } from "../../components/QueryState";
+import { onSongRowClick } from "../songs/rowClick";
 import { SongFormModal } from "../songs/SongFormModal";
 import { SongLinkButton } from "../songs/SongLinkButton";
 import { statusLabels } from "../songs/labels";
@@ -139,13 +140,16 @@ function DrawerList({
         return (
           <Stack
             key={song.id}
+            className="song-card"
             gap={4}
             px={10}
             py={8}
             data-active={onScreen || undefined}
+            onClick={(event) => onSongRowClick(event, () => song.links[0] && openLink(song, song.links[0]))}
             style={{
               borderRadius: "var(--mantine-radius-sm)",
               background: onScreen ? "var(--mantine-primary-color-light)" : undefined,
+              cursor: "pointer",
             }}
           >
             <Group justify="space-between" wrap="nowrap" gap="xs">

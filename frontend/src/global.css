@@ -10,3 +10,8 @@ body,
 .mantine-Notifications-root[data-position="top-right"] {
   top: 56px;
 }
+
+/* A música da gaveta é clicável inteira (Etapa 19): o realce mostra isso. */
+.song-card:hover:not([data-active]) {
+  background: var(--mantine-color-dark-6);
+}

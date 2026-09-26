@@ -17,6 +17,7 @@ import { notifyError, notifySuccess } from "../../components/notify";
 import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { SongFormModal } from "./SongFormModal";
 import { SongLinkButton } from "./SongLinkButton";
+import { onSongRowClick } from "./rowClick";
 import { SongGenreMenu } from "./SongGenreMenu";
 import { SongStatusMenu } from "./SongStatusMenu";
 
@@ -188,7 +189,13 @@ function SongsTable({
       </Table.Thead>
       <Table.Tbody>
         {songs.map((song) => (
-          <Table.Tr key={song.id}>
+          // A linha inteira abre a música; os controles dentro dela continuam
+          // com a função deles (quem decide é onSongRowClick).
+          <Table.Tr
+            key={song.id}
+            style={{ cursor: "pointer" }}
+            onClick={(event) => onSongRowClick(event, () => song.links[0] && openLink(song, song.links[0]))}
+          >
             <Table.Td>
               <Text
                 component="button"

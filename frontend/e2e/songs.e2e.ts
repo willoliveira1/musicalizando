@@ -433,3 +433,63 @@ test("os cabeçalhos ordenam crescente e decrescente", async ({ page, request })
   await expect(linhas).toHaveText([/Creep/, /Asa Branca/, /Bolero/]);
   await expect(cabecalho("Estilo")).toHaveAttribute("aria-sort", "descending");
 });
+
+// --- Clicar em qualquer lugar da linha (Etapa 19) ---
+
+test("na lista completa, clicar na linha abre a música; nos controles, não", async ({ page, request }) => {
+  await criarMusica(request, { title: "Wonderwall", artist: "Oasis", genre: "Rock" });
+
+  await page.goto("/");
+  const linha = page.locator("table tbody tr").filter({ hasText: "Wonderwall" });
+
+  // Clicar no artista (fora de qualquer botão) abre a aba.
+  await linha.getByText("Oasis").click();
+  await expect(page.getByRole("tab", { name: /Wonderwall/ })).toBeVisible();
+
+  // Voltar para a lista e conferir que os controles continuam sendo controles.
+  await page.getByRole("link", { name: "Repertório" }).click();
+  await page.getByRole("button", { name: "Abrir lista completa" }).click();
+
+  await page.getByRole("button", { name: "Status de Wonderwall: Aprendendo" }).click();
+  await expect(page.getByRole("menuitem", { name: "Aprendida" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tab")).toHaveCount(1); // nenhuma aba nova
+
+  await page.getByRole("button", { name: "Editar" }).click();
+  await expect(page.getByRole("heading", { name: "Editar música" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+});
+
+test("na gaveta, clicar no cartão da música abre a aba", async ({ page, request }) => {
+  await criarMusica(request, { title: "Wonderwall", artist: "Oasis" });
+  await criarMusica(request, { title: "Creep", artist: "Radiohead" });
+
+  await page.goto("/");
+  // Abre uma aba primeiro, para a gaveta existir por cima do site.
+  await page.locator("table tbody tr").filter({ hasText: "Creep" }).getByRole("button", { name: "Cifra Club" }).click();
+  await page.getByRole("link", { name: "Repertório" }).click();
+
+  const gaveta = page.getByRole("complementary", { name: "Repertório" });
+  const cartao = gaveta.locator(".song-card").filter({ hasText: "Wonderwall" });
+
+  // No nome do artista: fora de qualquer botão.
+  await cartao.getByText("Oasis").click();
+  await expect(page.getByRole("tab", { name: /Wonderwall/ })).toBeVisible();
+});
+
+test("na gaveta, a bolinha de status também abre a música", async ({ page, request }) => {
+  await criarMusica(request, { title: "Wonderwall", artist: "Oasis", status: "learning" });
+  await criarMusica(request, { title: "Creep", artist: "Radiohead" });
+
+  await page.goto("/");
+  await page.locator("table tbody tr").filter({ hasText: "Creep" }).getByRole("button", { name: "Cifra Club" }).click();
+  await page.getByRole("link", { name: "Repertório" }).click();
+
+  const gaveta = page.getByRole("complementary", { name: "Repertório" });
+  const cartao = gaveta.locator(".song-card").filter({ hasText: "Wonderwall" });
+
+  // A bolinha é enfeite (role="img"), não controle.
+  await cartao.getByRole("img", { name: "Aprendendo" }).click();
+  await expect(page.getByRole("tab", { name: /Wonderwall/ })).toBeVisible();
+});
