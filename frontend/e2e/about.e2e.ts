@@ -22,3 +22,26 @@ test("Abrir pasta chama o Explorer pelo backend", async ({ page }) => {
 
   expect(request.method()).toBe("POST");
 });
+
+// Novidades da versão (Etapa 20): a lista vem do CHANGELOG.md embutido no app.
+test("Sobre mostra as novidades da versão instalada e as anteriores", async ({ page, request }) => {
+  const health = await (await request.get(`${TEST_SERVER}/api/health`)).json();
+  const changelog = await (await request.get(`${TEST_SERVER}/api/changelog`)).json();
+
+  const atual = changelog.items.find((r: { version: string }) => r.version === health.version);
+  expect(atual, `a versão ${health.version} precisa estar no CHANGELOG.md`).toBeTruthy();
+
+  await page.goto("/#/configuracoes");
+  await expect(page.getByText("Novidades")).toBeVisible();
+
+  // O primeiro item da versão instalada aparece sem precisar abrir nada.
+  await expect(page.getByText(atual.changes[0], { exact: false })).toBeVisible();
+
+  // As anteriores ficam recolhidas até alguém pedir.
+  const anterior = changelog.items.find((r: { version: string }) => r.version !== health.version);
+  await expect(page.getByText(anterior.changes[0], { exact: false })).toBeHidden();
+
+  await page.getByRole("button", { name: "Versões anteriores" }).click();
+  await expect(page.getByText(`Versão ${anterior.version} — ${anterior.date}`)).toBeVisible();
+  await expect(page.getByText(anterior.changes[0], { exact: false })).toBeVisible();
+});
