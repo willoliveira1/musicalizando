@@ -57,8 +57,8 @@ export function SiteSettingsCard() {
                   }}
                 />
                 <Text size="xs" c="dimmed">
-                  Os sites que têm tema escuro passam a abrir escuros. Onde o site não tem tema escuro, nada muda. Vale
-                  na próxima vez que a página carregar.
+                  Os sites que têm tema escuro passam a abrir escuros; os que não têm são escurecidos pelo app (as
+                  cores mudam de tom, mas as fotos continuam normais). Vale na próxima vez que a página carregar.
                 </Text>
               </Stack>
             </Stack>

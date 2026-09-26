@@ -88,3 +88,92 @@ test("a janela colada também recebe o tema escuro", async ({ app }) => {
     .poll(() => janela.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches), { timeout: 30_000 })
     .toBe(true);
 });
+
+// --- Sites sem tema escuro próprio (Etapa 17) ---
+
+// Brilho do que aparece na área da aba: a mediana é o que conta (a média é
+// puxada por imagens e anúncios). Captura de tela desenhada num canvas —
+// filtro CSS não aparece em getComputedStyle.
+async function medianaDoBrilho(app: AppHandle): Promise<number> {
+  const shot = await app.page.locator("iframe").first().screenshot();
+  return app.page.evaluate(async (base64: string) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${base64}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const hist = new Array(256).fill(0);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      hist[Math.round((data[i] + data[i + 1] + data[i + 2]) / 3)]++;
+      n++;
+    }
+    let acc = 0;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= n / 2) return v;
+    }
+    return 255;
+  }, shot.toString("base64"));
+}
+
+// Abre a versão anterior do Cifra Club, que não tem tema escuro próprio.
+// Ela só vem na segunda carga: o cookie tabpage é gravado na primeira.
+async function abrirVersaoAnterior(app: AppHandle): Promise<Frame> {
+  await abrirLink(app, "Cifra Club");
+  await frameOf(app, CIFRA);
+  await app.page.getByRole("button", { name: "Recarregar aba" }).click();
+  const frame = await frameOf(app, CIFRA);
+  await expect
+    .poll(() => frame.evaluate(() => !!document.querySelector(".cifra_cnt")), { timeout: 30_000 })
+    .toBe(true);
+  return frame;
+}
+
+const temRemendo = (frame: Frame) => frame.evaluate(() => !!document.getElementById("agrega-dark"));
+
+test("site sem tema escuro próprio é escurecido pelo app", async ({ app }) => {
+  await criarMusica(app, CIFRA);
+  const res = await app.api("PUT", "/settings/sites", { cifraClubVersion: "legacy", darkTheme: "on" });
+  expect(res.status).toBe(200);
+  await app.page.reload();
+  await app.page.getByRole("navigation").waitFor();
+
+  const frame = await abrirVersaoAnterior(app);
+
+  // Sem o remendo, a versão anterior fica branca (mediana 255).
+  await expect.poll(() => temRemendo(frame), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => medianaDoBrilho(app), { timeout: 30_000 }).toBeLessThanOrEqual(40);
+});
+
+test("com o tema desligado, o site sem tema escuro continua claro", async ({ app }) => {
+  await criarMusica(app, CIFRA);
+  const res = await app.api("PUT", "/settings/sites", { cifraClubVersion: "legacy", darkTheme: "off" });
+  expect(res.status).toBe(200);
+  await app.page.reload();
+  await app.page.getByRole("navigation").waitFor();
+
+  const frame = await abrirVersaoAnterior(app);
+
+  expect(await temRemendo(frame)).toBe(false);
+  await expect.poll(() => medianaDoBrilho(app), { timeout: 30_000 }).toBeGreaterThanOrEqual(200);
+});
+
+test("site que já tem tema escuro não recebe o remendo", async ({ app }) => {
+  await criarMusica(app, CIFRA);
+  await setDarkTheme(app, "on"); // versão atual, que tem tema escuro próprio
+
+  await abrirLink(app, "Cifra Club");
+  const frame = await frameOf(app, CIFRA);
+
+  // O escuro vem do site, não do app: nada de inverter o que já está escuro.
+  await expect
+    .poll(() => frame.evaluate(() => getComputedStyle(document.documentElement).colorScheme), { timeout: 30_000 })
+    .toBe("dark");
+  expect(await temRemendo(frame)).toBe(false);
+  await expect.poll(() => medianaDoBrilho(app), { timeout: 30_000 }).toBeLessThanOrEqual(40);
+});

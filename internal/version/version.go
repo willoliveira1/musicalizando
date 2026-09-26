@@ -1,4 +1,4 @@
 package version
 
 // Version é a versão exibida no app. Atualizar manualmente a cada entrega.
-const Version = "1.0.0"
+const Version = "1.3.0"

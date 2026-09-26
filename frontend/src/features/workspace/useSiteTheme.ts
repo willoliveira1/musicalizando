@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useDevtools } from "../../api/webview";
+import { darkOverlaySource } from "../../lib/sites/darkOverlay";
 import { emulatedMediaParams, isAppTarget, isPageTarget, type DarkTheme } from "../../lib/sites/darkTheme";
 import { log } from "../../log";
 
@@ -12,10 +13,15 @@ type Message = {
     targetInfo?: { targetId?: string; type?: string; url?: string };
     waitingForDebugger?: boolean;
   };
-  result?: { sessionId?: string; targetInfos?: { targetId: string; type: string; url: string }[] };
+  result?: {
+    sessionId?: string;
+    identifier?: string;
+    targetInfos?: { targetId: string; type: string; url: string }[];
+  };
 };
 
-type Session = { sessionId: string; url: string };
+// overlay: identificador do script de escurecer, quando instalado.
+type Session = { sessionId: string; url: string; overlay?: string };
 
 // Canal do próprio navegador (GET /api/webview → browserWsUrl). Por ele a tela
 // alcança todos os alvos: ela mesma (e com isso os iframes das abas) e as
@@ -47,21 +53,21 @@ class SiteTheme {
         await this.attach(info.targetId, info.url);
       }
     }
-    log.info("site_theme.applied", { theme, targets: this.sessions.size });
+    log.info("site_theme.applied", { theme, targets: this.sessions.size, overlay: theme === "on" });
   }
 
   // apply troca o tema nos alvos já anexados. Devolve quantos alvos receberam.
   async apply(theme: DarkTheme): Promise<number> {
     this.theme = theme;
     for (const session of this.sessions.values()) {
-      await this.emulate(session.sessionId);
+      await this.applyTo(session);
       // O site só decide o tema ao carregar. A tela do app nunca recarrega
       // (o app inteiro piscaria); as abas embutidas ficam com quem chamou.
       if (!isAppTarget(session.url)) {
         await this.send("Page.reload", {}, session.sessionId);
       }
     }
-    log.info("site_theme.applied", { theme, targets: this.sessions.size });
+    log.info("site_theme.applied", { theme, targets: this.sessions.size, overlay: theme === "on" });
     return this.sessions.size;
   }
 
@@ -76,12 +82,40 @@ class SiteTheme {
     const anexo = await this.send("Target.attachToTarget", { targetId, flatten: true });
     const sessionId = anexo.result?.sessionId;
     if (!sessionId) return;
-    this.sessions.set(targetId, { sessionId, url });
-    await this.emulate(sessionId);
+    const session: Session = { sessionId, url };
+    this.sessions.set(targetId, session);
+    await this.applyTo(session);
+  }
+
+  // applyTo deixa a sessão com o tema atual: a emulação (para quem tem tema
+  // escuro próprio) e o script que escurece por cima (para quem não tem).
+  private async applyTo(session: Session): Promise<void> {
+    await this.emulate(session.sessionId);
+    await this.overlay(session);
   }
 
   private emulate(sessionId: string): Promise<Message> {
     return this.send("Emulation.setEmulatedMedia", emulatedMediaParams(this.theme), sessionId);
+  }
+
+  // O script decide dentro da página: só escurece o que continuou claro.
+  private async overlay(session: Session): Promise<void> {
+    // Sem Page.enable a sessão não aceita instalar script na página nova.
+    await this.send("Page.enable", {}, session.sessionId);
+    if (session.overlay) {
+      await this.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: session.overlay }, session.sessionId);
+      session.overlay = undefined;
+    }
+    if (this.theme !== "on") return;
+    const instalado = await this.send(
+      "Page.addScriptToEvaluateOnNewDocument",
+      { source: darkOverlaySource() },
+      session.sessionId,
+    );
+    session.overlay = instalado.result?.identifier;
+    if (!session.overlay) {
+      log.warn("site_theme.overlay_failed", { url: session.url, resposta: JSON.stringify(instalado).slice(0, 200) });
+    }
   }
 
   // Alvos que nasceram depois: aplicar o tema e liberar a carga.
@@ -91,8 +125,11 @@ class SiteTheme {
       const { sessionId, targetInfo, waitingForDebugger } = message.params ?? {};
       if (!sessionId || !targetInfo?.targetId) return;
       if (isPageTarget(targetInfo)) {
-        this.sessions.set(targetInfo.targetId, { sessionId, url: targetInfo.url ?? "" });
-        void this.emulate(sessionId).finally(() => {
+        const session: Session = { sessionId, url: targetInfo.url ?? "" };
+        this.sessions.set(targetInfo.targetId, session);
+        // O alvo novo espera pelo tema antes de carregar (waitForDebuggerOnStart),
+        // então o script já pega a primeira carga da página.
+        void this.applyTo(session).finally(() => {
           if (waitingForDebugger) void this.send("Runtime.runIfWaitingForDebugger", {}, sessionId);
         });
         return;
