@@ -187,6 +187,18 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Song, error) {
 	return songList, nil
 }
 
+// statusCase transforma a ordem do aprendizado num CASE do SQLite, para a
+// ordem viver num lugar só (model.go) em vez de repetida aqui.
+func statusCase() string {
+	var b strings.Builder
+	b.WriteString("CASE status")
+	for i, status := range StatusOrder {
+		fmt.Fprintf(&b, " WHEN '%s' THEN %d", status, i)
+	}
+	fmt.Fprintf(&b, " ELSE %d END", len(StatusOrder))
+	return b.String()
+}
+
 // sortClause monta o ORDER BY da listagem. A tela ordena clicando nos
 // cabeçalhos da tabela; valor desconhecido cai no padrão (artista, crescente).
 // O desempate é sempre pelo nome da música.
@@ -203,13 +215,8 @@ func sortClause(sort, dir string) string {
 	case "title":
 		return order("title COLLATE NOCASE")
 	case "status":
-		// Na ordem do aprendizado, não em ordem alfabética.
-		return order(`CASE status
-			WHEN 'none' THEN 0
-			WHEN 'want_to_learn' THEN 1
-			WHEN 'learning' THEN 2
-			WHEN 'learned' THEN 3
-			ELSE 4 END`) + ", title COLLATE NOCASE"
+		// Na ordem do aprendizado (StatusOrder), não em ordem alfabética.
+		return order(statusCase()) + ", title COLLATE NOCASE"
 	case "genre":
 		// Sem estilo fica sempre no fim, nos dois sentidos.
 		return "genre = '' ASC, " + order("genre COLLATE NOCASE") + ", title COLLATE NOCASE"

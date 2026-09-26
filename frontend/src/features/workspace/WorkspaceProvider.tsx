@@ -1,17 +1,15 @@
 import { Center, Loader } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useSiteSettings, useTabLimits } from "../../api/settings";
 import type { Song, SongLink } from "../../api/songs";
-import { emptyUiState, fetchUiState, saveUiState, type OpenTab, type UiState } from "../../api/uiState";
-import { notifyErrorMessage } from "../../components/notify";
-import { errorFields } from "../../lib/log/errors";
+import { emptyUiState, fetchUiState, type OpenTab, type UiState } from "../../api/uiState";
 import { log } from "../../log";
-import { useSiteCookies } from "./useSiteCookies";
-import { useSiteTheme } from "./useSiteTheme";
-import { shortcutAction } from "../../lib/tabs/shortcuts";
+import { useDrawer } from "./useDrawer";
+import { useSaveState } from "./useSaveState";
+import { useShortcuts } from "./useShortcuts";
+import { useSiteChannel } from "./useSiteChannel";
 import { siteTarget } from "../../lib/tabs/sites";
 import {
   activateTab,
@@ -91,7 +89,11 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   const [loaded, setLoaded] = useState<string[]>(initial.activeUrl ? [initial.activeUrl] : []);
   const [reloadKeys, setReloadKeys] = useState<Record<string, number>>({});
   const siteSettings = useSiteSettings();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const { drawerOpen, toggleDrawer, closeDrawer, openFullList } = useDrawer({
+    onSiteView,
+    tabCount: state.tabs.length,
+  });
 
   const limitsQuery = useTabLimits();
   const limits: TabLimitsValue = limitsQuery.data ?? defaultTabLimits;
@@ -143,20 +145,6 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     log.debug("nav", { path: location.pathname });
   }, [location.pathname]);
 
-  const lastDrawerOpen = useRef(drawerOpen);
-  useEffect(() => {
-    if (lastDrawerOpen.current === drawerOpen) return;
-    lastDrawerOpen.current = drawerOpen;
-    log.debug("drawer.toggle", { open: drawerOpen });
-  }, [drawerOpen]);
-
-  // A gaveta só existe por cima de um site.
-  useEffect(() => {
-    if (!onSiteView || state.tabs.length === 0) {
-      setDrawerOpen(false);
-    }
-  }, [onSiteView, state.tabs.length]);
-
   // Sem aba ativa não há site para mostrar: volta ao Repertório.
   useEffect(() => {
     if (onSiteView && !state.activeUrl) {
@@ -171,7 +159,7 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   const openLink = useCallback(
     (song: Song, link: SongLink) => {
       const target = siteTarget(link.url, link.provider);
-      setDrawerOpen(false);
+      closeDrawer();
       const title = `${song.title} — ${providerLabels[link.provider].text}`;
       const alreadyOpen = state.tabs.some((t) => t.url === link.url);
       const next = openTab(state, { url: link.url, title, provider: link.provider }, limits, now());
@@ -224,31 +212,15 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     [reload],
   );
 
-  // O remendo de cookies dos sites embutidos (Etapa 15).
-  useSiteCookies(siteSettings.data?.cifraClubVersion ?? "current", reloadSites);
-
-  // O tema escuro dos sites (Etapa 16).
-  useSiteTheme(siteSettings.data?.darkTheme ?? "off", reloadSites);
-
-  // Com abas abertas, "Repertório" abre e fecha a gaveta por cima do site.
-  const toggleDrawer = useCallback(() => {
-    if (drawerOpen) {
-      setDrawerOpen(false);
-      return;
-    }
-    if (!onSiteView) {
-      navigate(SITE_VIEW_PATH);
-    }
-    setDrawerOpen(true);
-  }, [drawerOpen, onSiteView, navigate]);
-
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-
-  // Repertório em tela cheia (editar, excluir, filtros) com as abas abertas.
-  const openFullList = useCallback(() => {
-    setDrawerOpen(false);
-    navigate("/");
-  }, [navigate]);
+  // O canal DevTools dos sites: cookies (Etapa 15) e tema escuro (16 e 17).
+  const channelState = useMemo(
+    () => ({
+      version: siteSettings.data?.cifraClubVersion ?? ("current" as const),
+      theme: siteSettings.data?.darkTheme ?? ("off" as const),
+    }),
+    [siteSettings.data?.cifraClubVersion, siteSettings.data?.darkTheme],
+  );
+  useSiteChannel(channelState, reloadSites);
 
   useShortcuts({
     drawerOpen,
@@ -284,147 +256,3 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   );
 }
 
-// Salva cada mudança agrupando as seguidas (300 ms). Trocar de aba não gera
-// backup: o backend não marca o banco como alterado para /api/ui-state.
-function useSaveState(state: UiState, initial: UiState) {
-  const saveFailed = useRef(false);
-  const lastSaved = useRef(initial);
-
-  const save = useDebouncedCallback(
-    (next: UiState) => {
-      saveUiState(next)
-        .then(() => {
-          saveFailed.current = false;
-          log.debug("ui_state.saved", {
-            tabs: next.tabs.length,
-            active_url: next.activeUrl,
-            sidebar_collapsed: next.sidebarCollapsed,
-          });
-        })
-        .catch((error: unknown) => {
-          log.warn("ui_state.save_failed", { message: errorFields(error).message });
-          if (!saveFailed.current) {
-            saveFailed.current = true;
-            notifyErrorMessage("Não foi possível salvar o estado das abas");
-          }
-        });
-    },
-    { delay: 300, flushOnUnmount: true },
-  );
-
-  useEffect(() => {
-    if (state === lastSaved.current) {
-      return;
-    }
-    lastSaved.current = state;
-    save(state);
-  }, [state, save]);
-
-  useEffect(() => {
-    const flush = () => save.flush();
-    window.addEventListener("beforeunload", flush);
-    return () => window.removeEventListener("beforeunload", flush);
-  }, [save]);
-}
-
-type ShortcutDeps = {
-  drawerOpen: boolean;
-  onSiteView: boolean;
-  activeUrl: string;
-  closeDrawer: () => void;
-  closeTab: (url: string, reason: CloseReason, extra?: Record<string, unknown>) => void;
-  reloadTab: (url: string, reason: "button" | "shortcut") => void;
-};
-
-// Esc e F5 chegam por dois caminhos: o keydown da página (foco no app) e o
-// evento app-shortcut do atalho nativo (foco dentro de um site). A regra de
-// qual ação tomar fica em shortcutAction.
-function useShortcuts({ drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab, reloadTab }: ShortcutDeps) {
-  const lastFullscreenExit = useRef(0);
-
-  useEffect(() => {
-    const onChange = () => {
-      log.info("fullscreen.change", {
-        active: document.fullscreenElement !== null,
-        element: document.fullscreenElement?.tagName ?? "",
-      });
-      if (!document.fullscreenElement) {
-        lastFullscreenExit.current = Date.now();
-      }
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  useEffect(() => {
-    const run = (key: "escape" | "reload", source: "native" | "page", windowFullscreen = false) => {
-      const ctx = {
-        key,
-        source,
-        focusInSite: document.activeElement?.tagName === "IFRAME",
-        modalOpen: document.querySelector('[role="dialog"][aria-modal="true"]') !== null,
-        drawerOpen,
-        fullscreen: document.fullscreenElement !== null,
-        justLeftFullscreen: Date.now() - lastFullscreenExit.current < 500,
-        windowFullscreen,
-        onSiteView,
-        hasActiveTab: activeUrl !== "",
-      } as const;
-      const action = shortcutAction(ctx);
-      const shortcutFields = {
-        key,
-        shortcut_source: source,
-        focus_in_site: ctx.focusInSite,
-        fullscreen: ctx.fullscreen,
-        window_fullscreen: ctx.windowFullscreen,
-      };
-      log.info("shortcut", {
-        key,
-        source,
-        action,
-        focus_in_site: ctx.focusInSite,
-        modal_open: ctx.modalOpen,
-        drawer_open: ctx.drawerOpen,
-        fullscreen: ctx.fullscreen,
-        just_left_fullscreen: ctx.justLeftFullscreen,
-        window_fullscreen: ctx.windowFullscreen,
-        on_site_view: ctx.onSiteView,
-      });
-      switch (action) {
-        case "closeDrawer":
-          closeDrawer();
-          break;
-        case "exitFullscreen":
-          document.exitFullscreen().catch(() => {});
-          break;
-        case "closeTab":
-          closeTab(activeUrl, "shortcut", shortcutFields);
-          break;
-        case "reloadTab":
-          reloadTab(activeUrl, "shortcut");
-          break;
-      }
-      return action;
-    };
-
-    // detail vem do Go (desktop.ShortcutJS): {key, windowFullscreen}.
-    const onShortcut = (e: Event) => {
-      const detail = (e as CustomEvent<{ key?: string; windowFullscreen?: boolean }>).detail ?? {};
-      run(detail.key === "reload" ? "reload" : "escape", "native", detail.windowFullscreen === true);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        run("escape", "page");
-      } else if (e.key === "F5" && run("reload", "page") === "reloadTab") {
-        e.preventDefault();
-      }
-    };
-
-    window.addEventListener("app-shortcut", onShortcut);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("app-shortcut", onShortcut);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [drawerOpen, onSiteView, activeUrl, closeDrawer, closeTab, reloadTab]);
-}

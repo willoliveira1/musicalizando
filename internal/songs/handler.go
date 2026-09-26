@@ -15,6 +15,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/songs", h.create)
 	// Vem antes de {id} por ser um caminho literal (o mux escolhe o mais específico).
 	mux.HandleFunc("GET /api/songs/genres", h.genres)
+	mux.HandleFunc("GET /api/songs/statuses", h.statuses)
 	mux.HandleFunc("GET /api/songs/{id}", h.get)
 	mux.HandleFunc("PUT /api/songs/{id}", h.update)
 	mux.HandleFunc("PATCH /api/songs/{id}/status", h.updateStatus)
@@ -133,6 +134,11 @@ func (h *Handler) updateGenre(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, song)
+}
+
+// statuses evita que a tela repita a lista de status e a ordem do aprendizado.
+func (h *Handler) statuses(w http.ResponseWriter, _ *http.Request) {
+	api.WriteJSON(w, http.StatusOK, map[string]any{"items": StatusOrder})
 }
 
 func (h *Handler) genres(w http.ResponseWriter, r *http.Request) {

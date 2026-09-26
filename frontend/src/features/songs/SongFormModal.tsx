@@ -18,13 +18,14 @@ import {
   fetchLinkInfo,
   useCreateSong,
   useSongGenres,
+  useSongStatuses,
   useUpdateSong,
   type Song,
   type SongInput,
   type SongStatus,
 } from "../../api/songs";
 import { notifySuccess } from "../../components/notify";
-import { statusLabels } from "./labels";
+import { fallbackStatusOrder, statusLabels } from "./labels";
 import { applyLinkInfo, isHttpUrl, mapSongErrors, type SongFormErrors } from "./songForm";
 
 type SongFormModalProps = {
@@ -32,11 +33,6 @@ type SongFormModalProps = {
   song: Song | null; // null = criar
   onClose: () => void;
 };
-
-const statusOptions = (Object.keys(statusLabels) as SongStatus[]).map((value) => ({
-  value,
-  label: statusLabels[value].text,
-}));
 
 export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
   const [title, setTitle] = useState("");
@@ -48,6 +44,10 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
   const [errors, setErrors] = useState<SongFormErrors>({ linkUrls: {} });
   const [linkInfoLoading, setLinkInfoLoading] = useState(false);
 
+  const statusOptions = (useSongStatuses().data?.items ?? fallbackStatusOrder).map((value) => ({
+    value,
+    label: statusLabels[value].text,
+  }));
   const genres = useSongGenres();
   const createSong = useCreateSong();
   const updateSong = useUpdateSong();

@@ -41,7 +41,7 @@ func (r *Repository) getOne(ctx context.Context, includeHidden bool, query strin
 
 func (r *Repository) shapes(ctx context.Context, chordID int64, includeHidden bool) ([]Shape, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, frets, fingers, barres, is_custom, is_favorite, is_hidden
+		SELECT id, frets, fingers, barres, (source = 'user' OR is_edited = 1), is_favorite, is_hidden
 		FROM chord_shapes WHERE chord_id = ? AND (is_hidden = 0 OR ?) ORDER BY position, id
 	`, chordID, includeHidden)
 	if err != nil {
@@ -105,18 +105,23 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// ShapeRow são os dados de um shape para as regras de edição.
+// ShapeRow são os dados de um shape para as regras de edição. IsCustom = "é
+// sua": criada aqui ou uma do dicionário que você alterou.
 type ShapeRow struct {
 	ID       int64
 	ChordID  int64
 	IsCustom bool
+	IsSeed   bool // veio do dicionário (mesmo que alterada)
 }
 
 // ShapeByID devolve o shape, ou nil se não existir.
 func (r *Repository) ShapeByID(ctx context.Context, id int64) (*ShapeRow, error) {
 	var row ShapeRow
-	err := r.db.QueryRowContext(ctx, `SELECT id, chord_id, is_custom FROM chord_shapes WHERE id = ?`, id).
-		Scan(&row.ID, &row.ChordID, &row.IsCustom)
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, chord_id, (source = 'user' OR is_edited = 1), source = 'seed'
+		FROM chord_shapes WHERE id = ?
+	`, id).
+		Scan(&row.ID, &row.ChordID, &row.IsCustom, &row.IsSeed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -160,8 +165,8 @@ func (r *Repository) CreateShape(ctx context.Context, root, suffix string, frets
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, is_custom)
-		VALUES (?, ?, ?, ?, ?, 1)
+		INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, source)
+		VALUES (?, ?, ?, ?, ?, 'user')
 	`, chordID, toJSON(frets), toJSON(fingers), toJSON(barres), position); err != nil {
 		return 0, err
 	}
@@ -170,10 +175,12 @@ func (r *Repository) CreateShape(ctx context.Context, root, suffix string, frets
 }
 
 // UpdateShape também marca a forma como sua: editar uma do dicionário passa a
-// valer como forma própria (dá para voltar ao original pelo acorde).
+// valer como forma própria (dá para voltar ao original pelo acorde). A forma
+// segue sendo do dicionário (source = 'seed') com is_edited = 1, para a
+// recarga saber que não deve mexer nela nem recriar a original ao lado.
 func (r *Repository) UpdateShape(ctx context.Context, id int64, frets, fingers, barres []int) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ?, is_custom = 1 WHERE id = ?
+		UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ?, is_edited = 1 WHERE id = ?
 	`, toJSON(frets), toJSON(fingers), toJSON(barres), id)
 	return err
 }
@@ -198,7 +205,7 @@ func (r *Repository) SetFavorite(ctx context.Context, id int64, favorite bool) e
 func (r *Repository) Favorites(ctx context.Context) ([]Chord, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT c.id, c.root, c.suffix, c.name,
-		       s.id, s.frets, s.fingers, s.barres, s.is_custom, s.is_favorite, s.is_hidden
+		       s.id, s.frets, s.fingers, s.barres, (s.source = 'user' OR s.is_edited = 1), s.is_favorite, s.is_hidden
 		FROM chords c
 		JOIN chord_shapes s ON s.chord_id = c.id
 		WHERE s.is_favorite = 1 AND s.is_hidden = 0
@@ -252,8 +259,9 @@ func (r *Repository) ReplaceShapes(ctx context.Context, chordID int64, shapes []
 	}
 	for i, shape := range shapes {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position) VALUES (?, ?, ?, ?, ?)
-		`, chordID, toJSON(shape.Frets), toJSON(shape.Fingers), toJSON(shape.Barres), i); err != nil {
+			INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, seed_position)
+			VALUES (?, ?, ?, ?, ?, ?)
+		`, chordID, toJSON(shape.Frets), toJSON(shape.Fingers), toJSON(shape.Barres), i, i); err != nil {
 			return err
 		}
 	}

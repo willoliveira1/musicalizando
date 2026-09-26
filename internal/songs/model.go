@@ -8,6 +8,12 @@ const (
 	StatusLearned     = "learned"
 )
 
+// StatusOrder é a fonte única dos status: quais existem e em que ordem o
+// aprendizado avança. É ela que vale na validação, na ordenação da lista
+// (ORDER BY status) e na tela, que pede esta lista em GET /api/songs/statuses.
+// Acrescentar um estado é acrescentar uma linha aqui.
+var StatusOrder = []string{StatusNone, StatusWantToLearn, StatusLearning, StatusLearned}
+
 // Song é a representação pública (JSON) de uma música do repertório.
 type Song struct {
 	ID     int64  `json:"id"`

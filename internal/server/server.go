@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"net/http"
 
 	"agrega-musicas/internal/api"
@@ -49,6 +50,13 @@ func New(d Deps) (*Server, error) {
 	// Carrega o chords-db na primeira execução (e em cada banco novo dos testes).
 	if err := chords.Seed(context.Background(), d.DB); err != nil {
 		return nil, err
+	}
+	// E põe o dicionário em dia a cada início, sem tocar no que é do usuário
+	// (Etapa 18: correção de forma não apaga mais as formas próprias).
+	if gravadas, err := chords.SyncSeed(context.Background(), d.DB); err != nil {
+		return nil, err
+	} else if gravadas > 0 {
+		slog.Info("chords.seed_sync", "shapes", gravadas)
 	}
 	chordsSvc, err := chords.NewService(chords.NewRepository(d.DB))
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -116,8 +117,9 @@ func Seed(ctx context.Context, db *sql.DB) error {
 			fingers, _ := json.Marshal(fg)
 			barres, _ := json.Marshal(br)
 			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position) VALUES (?, ?, ?, ?, ?)
-			`, chordID, string(frets), string(fingers), string(barres), i); err != nil {
+				INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, seed_position)
+				VALUES (?, ?, ?, ?, ?, ?)
+			`, chordID, string(frets), string(fingers), string(barres), i, i); err != nil {
 				return fmt.Errorf("acorde %s, posição %d: %w", name, i, err)
 			}
 		}
@@ -158,4 +160,131 @@ func SeedShapes(root, suffix string) ([]SeedShape, error) {
 		return shapes, nil
 	}
 	return nil, nil
+}
+
+// SyncSeed põe o dicionário do banco em dia com o chords-db embutido, sem
+// apagar nada do usuário.
+//
+// Antes da Etapa 18, corrigir uma forma do dicionário era apagar a tabela
+// inteira e semear de novo (migrations 00004, 00007 e 00008) — o que levava
+// junto as formas próprias, as escondidas e as favoritas. Agora cada forma do
+// dicionário é casada pelo par (acorde, seed_position):
+//
+//   - forma que mudou no arquivo     → atualizada no lugar (favorita/escondida ficam);
+//   - forma que o usuário alterou    → intocada (is_edited = 1);
+//   - posição nova no arquivo        → inserida;
+//   - posição que sumiu do arquivo   → removida, se o usuário não tiver mexido nela;
+//   - forma criada pelo usuário      → nunca tocada (source = 'user').
+//
+// Roda a cada início do app: comparar ~1.200 formas é barato e só escreve o
+// que está diferente. Devolve quantas formas foram gravadas.
+func SyncSeed(ctx context.Context, db *sql.DB) (int, error) {
+	data, err := LoadSeed()
+	if err != nil {
+		return 0, err
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	gravadas := 0
+	for _, c := range data.Ordered() {
+		root, suffix := SharpRoot(c.Key), SharpSuffix(c.Suffix)
+
+		var chordID int64
+		err := tx.QueryRowContext(ctx, `SELECT id FROM chords WHERE root = ? AND suffix = ?`, root, suffix).Scan(&chordID)
+		if errors.Is(err, sql.ErrNoRows) {
+			name := DisplayName(root, suffix)
+			res, insErr := tx.ExecContext(ctx, `
+				INSERT INTO chords (root, suffix, name, search_name) VALUES (?, ?, ?, ?)
+			`, root, suffix, name, strings.ToLower(name))
+			if insErr != nil {
+				return 0, insErr
+			}
+			if chordID, err = res.LastInsertId(); err != nil {
+				return 0, err
+			}
+		} else if err != nil {
+			return 0, err
+		}
+
+		existentes, err := seedRowsOf(ctx, tx, chordID)
+		if err != nil {
+			return 0, err
+		}
+
+		for i, p := range c.Positions {
+			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			frets, fingers, barres := toJSON(f), toJSON(fg), toJSON(br)
+
+			atual, existe := existentes[i]
+			switch {
+			case !existe:
+				if _, err := tx.ExecContext(ctx, `
+					INSERT INTO chord_shapes (chord_id, frets, fingers, barres, position, seed_position)
+					VALUES (?, ?, ?, ?, ?, ?)
+				`, chordID, frets, fingers, barres, i, i); err != nil {
+					return 0, err
+				}
+				gravadas++
+			case atual.edited:
+				// O usuário alterou esta forma: ela é dele agora.
+			case atual.frets != frets || atual.fingers != fingers || atual.barres != barres:
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE chord_shapes SET frets = ?, fingers = ?, barres = ? WHERE id = ?
+				`, frets, fingers, barres, atual.id); err != nil {
+					return 0, err
+				}
+				gravadas++
+			}
+			delete(existentes, i)
+		}
+
+		// Sobrou no banco o que não existe mais no arquivo.
+		for _, sobra := range existentes {
+			if sobra.edited {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM chord_shapes WHERE id = ?`, sobra.id); err != nil {
+				return 0, err
+			}
+			gravadas++
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return gravadas, nil
+}
+
+type seedRow struct {
+	id                     int64
+	frets, fingers, barres string
+	edited                 bool
+}
+
+func seedRowsOf(ctx context.Context, tx *sql.Tx, chordID int64) (map[int]seedRow, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT seed_position, id, frets, fingers, barres, is_edited
+		FROM chord_shapes WHERE chord_id = ? AND source = 'seed' AND seed_position IS NOT NULL
+	`, chordID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[int]seedRow{}
+	for rows.Next() {
+		var pos int
+		var r seedRow
+		if err := rows.Scan(&pos, &r.id, &r.frets, &r.fingers, &r.barres, &r.edited); err != nil {
+			return nil, err
+		}
+		out[pos] = r
+	}
+	return out, rows.Err()
 }

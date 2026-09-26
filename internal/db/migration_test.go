@@ -8,10 +8,11 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// A migration 00009 recria a tabela songs para aceitar o status "none". Se o
-// foreign_keys estiver ligado na hora do DROP, o SQLite apaga os links em
-// cascata — este teste existe para isso nunca passar despercebido.
-func TestStatusNoneMigrationKeepsLinks(t *testing.T) {
+// As migrations 00009 e 00012 recriam a tabela songs (a primeira para aceitar
+// o status "none", a segunda para tirar o CHECK). Se o foreign_keys estiver
+// ligado na hora do DROP, o SQLite apaga os links em cascata — este teste
+// existe para isso nunca passar despercebido.
+func TestRecriacoesDaTabelaSongsPreservamOsDados(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	sqlDB, err := sql.Open("sqlite", path+pragmas)
 	if err != nil {
@@ -57,11 +58,28 @@ func TestStatusNoneMigrationKeepsLinks(t *testing.T) {
 		t.Errorf("música depois da migration = %q/%q", title, status)
 	}
 
+	// O estilo musical (coluna acrescentada depois) sobrevive à recriação.
+	if _, err := sqlDB.Exec(`UPDATE songs SET genre = 'Rock' WHERE id = 1`); err != nil {
+		t.Fatalf("gravando estilo: %v", err)
+	}
+	if err := goose.Up(sqlDB, "migrations"); err != nil {
+		t.Fatalf("migrations (segunda passada): %v", err)
+	}
+	var genre string
+	if err := sqlDB.QueryRow(`SELECT genre FROM songs WHERE id = 1`).Scan(&genre); err != nil {
+		t.Fatal(err)
+	}
+	if genre != "Rock" {
+		t.Errorf("estilo depois da migration = %q, want Rock", genre)
+	}
+
 	// O estado novo passa a ser aceito.
 	if _, err := sqlDB.Exec(`UPDATE songs SET status = 'none' WHERE id = 1`); err != nil {
 		t.Errorf("status none deveria ser aceito: %v", err)
 	}
-	if _, err := sqlDB.Exec(`UPDATE songs SET status = 'qualquer' WHERE id = 1`); err == nil {
-		t.Errorf("status inventado deveria ser recusado")
+	// Depois da 00012 quem recusa status inventado é o service (internal/songs),
+	// não o banco: a lista de status vive num lugar só.
+	if _, err := sqlDB.Exec(`UPDATE songs SET status = 'qualquer' WHERE id = 1`); err != nil {
+		t.Errorf("o banco não filtra mais status; quem valida é o service: %v", err)
 	}
 }

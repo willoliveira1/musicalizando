@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActionIcon, Button, Group, Modal, SegmentedControl, Stack, Table, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconChevronDown, IconChevronUp, IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
-import { useDeleteSong, useSongs, type Song, type SongFilters, type SongStatus } from "../../api/songs";
+import { useDeleteSong, useSongs, useSongStatuses, type Song, type SongFilters, type SongStatus } from "../../api/songs";
 import {
   ariaSort,
   defaultSongSort,
@@ -18,16 +18,17 @@ import { useWorkspace } from "../workspace/WorkspaceProvider";
 import { SongFormModal } from "./SongFormModal";
 import { SongLinkButton } from "./SongLinkButton";
 import { onSongRowClick } from "./rowClick";
+import { fallbackStatusOrder } from "./labels";
 import { SongGenreMenu } from "./SongGenreMenu";
 import { SongStatusMenu } from "./SongStatusMenu";
 
-const statusFilterOptions = [
-  { label: "Todas", value: "" },
-  { label: "Sem status", value: "none" },
-  { label: "Quero aprender", value: "want_to_learn" },
-  { label: "Aprendendo", value: "learning" },
-  { label: "Aprendidas", value: "learned" },
-];
+// O filtro fala no plural ("Aprendidas"); o selo da música, no singular.
+const filterLabels: Record<SongStatus, string> = {
+  none: "Sem status",
+  want_to_learn: "Quero aprender",
+  learning: "Aprendendo",
+  learned: "Aprendidas",
+};
 
 // Colunas que ordenam, na ordem em que aparecem na tabela.
 const sortableColumns: { column: SongSortColumn; label: string }[] = [
@@ -42,6 +43,11 @@ export function SongsPage() {
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [status, setStatus] = useState<SongStatus | "">("");
   const [sort, setSort] = useState<SongSort>(defaultSongSort);
+  const statuses = useSongStatuses().data?.items ?? fallbackStatusOrder;
+  const statusFilterOptions = [
+    { label: "Todas", value: "" },
+    ...statuses.map((status) => ({ label: filterLabels[status] ?? status, value: status })),
+  ];
   const [formTarget, setFormTarget] = useState<Song | "new" | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Song | null>(null);
 

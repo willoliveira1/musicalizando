@@ -1,4 +1,3 @@
-// Package settings armazena pares chave/valor persistidos na tabela settings.
 package settings
 
 import (

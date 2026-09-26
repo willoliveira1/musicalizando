@@ -94,6 +94,16 @@ export function fetchLinkInfo(url: string) {
   return api.get<LinkInfo>(`/link-info?url=${encodeURIComponent(url)}`);
 }
 
+// Os status e a ordem do aprendizado vêm do backend (fonte única). A tela só
+// escolhe o texto e a cor de cada um (labels.ts).
+export function useSongStatuses() {
+  return useQuery({
+    queryKey: ["songs", "statuses"],
+    queryFn: () => api.get<{ items: SongStatus[] }>("/songs/statuses"),
+    staleTime: Infinity,
+  });
+}
+
 // Estilos já usados, para sugerir no formulário e no menu da lista.
 export function useSongGenres() {
   return useQuery({

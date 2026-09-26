@@ -1,15 +1,14 @@
 import { Badge, Menu } from "@mantine/core";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
-import { useUpdateSongStatus, type Song, type SongStatus } from "../../api/songs";
+import { useSongStatuses, useUpdateSongStatus, type Song, type SongStatus } from "../../api/songs";
 import { notifyError } from "../../components/notify";
 import { log } from "../../log";
-import { statusLabels } from "./labels";
-
-const STATUSES = Object.keys(statusLabels) as SongStatus[];
+import { fallbackStatusOrder, statusLabels } from "./labels";
 
 // O selo de status vira um menu: dá para trocar direto na lista, sem abrir a
 // janela de edição.
 export function SongStatusMenu({ song }: { song: Song }) {
+  const statuses = useSongStatuses().data?.items ?? fallbackStatusOrder;
   const update = useUpdateSongStatus();
   const label = statusLabels[song.status];
 
@@ -37,7 +36,7 @@ export function SongStatusMenu({ song }: { song: Song }) {
         </Badge>
       </Menu.Target>
       <Menu.Dropdown>
-        {STATUSES.map((status) => (
+        {statuses.map((status) => (
           <Menu.Item
             key={status}
             leftSection={status === song.status ? <IconCheck size={14} /> : <span style={{ width: 14 }} />}
