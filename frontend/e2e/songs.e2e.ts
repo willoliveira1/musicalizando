@@ -290,3 +290,29 @@ test("trocar o status pela lista, sem abrir a edição", async ({ page, request 
   await page.getByText("Aprendidas", { exact: true }).click();
   await expect(page.locator("table tbody tr")).toHaveCount(1);
 });
+
+test("música sem status aparece no filtro e pode ser classificada", async ({ page, request }) => {
+  const res = await request.post(`${TEST_SERVER}/api/songs`, {
+    data: {
+      title: "Drive",
+      artist: "Incubus",
+      status: "none",
+      notes: "",
+      links: [{ url: "https://www.cifraclub.com.br/incubus/drive/" }],
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Status de Drive: Sem status" })).toBeVisible();
+
+  // O filtro do topo (o outro "Sem status" é o selo da música).
+  await page.getByLabel("Filtrar por status").getByText("Sem status", { exact: true }).click();
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Status de Drive: Sem status" }).click();
+  await page.getByRole("menuitem", { name: "Aprendendo" }).click();
+
+  // Saiu do filtro "Sem status" porque agora tem um.
+  await expect(page.getByText("Nenhuma música encontrada")).toBeVisible();
+});

@@ -127,6 +127,10 @@ test("a correção combinada aparece no dicionário", async ({ page }) => {
   await page.goto("/#/acordes?root=C%23&suffix=major");
   await expect(cards(page).nth(1).getByRole("img", { name: "C#" })).toHaveAttribute("data-frets", "-1,4,6,6,6,4");
 
+  // C#aug posição 1: o dicionário trazia x44422 (C# F# B, que não é aumentado).
+  await page.goto("/#/acordes?root=C%23&suffix=aug");
+  await expect(cards(page).first().getByRole("img", { name: "C#aug" })).toHaveAttribute("data-frets", "-1,4,3,2,2,-1");
+
   // D maior posição 3: 6ª corda abafada (x57775).
   await page.goto("/#/acordes?root=D&suffix=major");
   await expect(cards(page).nth(2).getByRole("img", { name: "D" })).toHaveAttribute("data-frets", "-1,5,7,7,7,5");

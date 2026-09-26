@@ -25,7 +25,11 @@ export function SongStatusMenu({ song }: { song: Song }) {
         <Badge
           color={label.color}
           rightSection={<IconChevronDown size={12} />}
-          style={{ cursor: "pointer" }}
+          // Sem largura máxima: "Sem status" e "Quero aprender" não podem
+          // sair cortados como "SE…".
+          maw="none"
+          styles={{ label: { overflow: "visible", textOverflow: "clip" } }}
+          style={{ cursor: "pointer", flexShrink: 0 }}
           role="button"
           aria-label={`Status de ${song.title}: ${label.text}`}
         >

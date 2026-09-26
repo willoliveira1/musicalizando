@@ -1,6 +1,8 @@
 package songs
 
 const (
+	// StatusNone: música ainda sem classificação (importação em lote).
+	StatusNone        = "none"
 	StatusWantToLearn = "want_to_learn"
 	StatusLearning    = "learning"
 	StatusLearned     = "learned"

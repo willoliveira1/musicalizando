@@ -14,6 +14,7 @@ import { SongStatusMenu } from "./SongStatusMenu";
 
 const statusFilterOptions = [
   { label: "Todas", value: "" },
+  { label: "Sem status", value: "none" },
   { label: "Quero aprender", value: "want_to_learn" },
   { label: "Aprendendo", value: "learning" },
   { label: "Aprendidas", value: "learned" },
@@ -58,6 +59,7 @@ export function SongsPage() {
               style={{ minWidth: 220 }}
             />
             <SegmentedControl
+              aria-label="Filtrar por status"
               value={status}
               onChange={(value) => setStatus(value as SongStatus | "")}
               data={statusFilterOptions}

@@ -8,7 +8,9 @@ import {
 import type { Provider, SongStatus } from "../../api/songs";
 
 export const statusLabels: Record<SongStatus, { text: string; color: string }> = {
-  want_to_learn: { text: "Quero aprender", color: "gray" },
+  // "Sem status" é o estado das músicas importadas em lote, até você decidir.
+  none: { text: "Sem status", color: "gray" },
+  want_to_learn: { text: "Quero aprender", color: "blue" },
   learning: { text: "Aprendendo", color: "yellow" },
   learned: { text: "Aprendida", color: "green" },
 };

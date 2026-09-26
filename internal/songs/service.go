@@ -97,7 +97,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 
 func validStatus(status string) bool {
 	switch status {
-	case StatusWantToLearn, StatusLearning, StatusLearned:
+	case StatusNone, StatusWantToLearn, StatusLearning, StatusLearned:
 		return true
 	}
 	return false

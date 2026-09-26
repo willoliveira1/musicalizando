@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-export type SongStatus = "want_to_learn" | "learning" | "learned";
+export type SongStatus = "none" | "want_to_learn" | "learning" | "learned";
 export type Provider = "cifraclub" | "songsterr" | "ultimateguitar" | "youtube" | "other";
 
 export type SongLink = {
