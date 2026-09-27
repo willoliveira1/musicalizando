@@ -24,10 +24,10 @@ func TestSyncSeedNaoApagaOQueEDoUsuario(t *testing.T) {
 	repo := NewRepository(sqlDB)
 
 	// Uma forma própria, uma do dicionário escondida e outra favoritada.
-	if _, err := repo.CreateShape(ctx, "C", "major", []int{-1, 3, 2, 0, 1, 0}, []int{0, 3, 2, 0, 1, 0}, []int{}); err != nil {
+	if _, err := repo.CreateShape(ctx, InstrumentGuitar, "C", "major", []int{-1, 3, 2, 0, 1, 0}, []int{0, 3, 2, 0, 1, 0}, []int{}); err != nil {
 		t.Fatalf("CreateShape: %v", err)
 	}
-	acorde, err := repo.GetByRootSuffix(ctx, "C", "major", true)
+	acorde, err := repo.GetByRootSuffix(ctx, InstrumentGuitar, "C", "major", true)
 	if err != nil || acorde == nil {
 		t.Fatalf("GetByRootSuffix: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestSyncSeedNaoApagaOQueEDoUsuario(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	antes, err := repo.GetByRootSuffix(ctx, "C", "major", true)
+	antes, err := repo.GetByRootSuffix(ctx, InstrumentGuitar, "C", "major", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestSyncSeedNaoApagaOQueEDoUsuario(t *testing.T) {
 		t.Fatalf("SyncSeed: %v", err)
 	}
 
-	depois, err := repo.GetByRootSuffix(ctx, "C", "major", true)
+	depois, err := repo.GetByRootSuffix(ctx, InstrumentGuitar, "C", "major", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestSyncSeedAtualizaFormaDoDicionario(t *testing.T) {
 	}
 	repo := NewRepository(sqlDB)
 
-	acorde, err := repo.GetByRootSuffix(ctx, "C", "major", true)
+	acorde, err := repo.GetByRootSuffix(ctx, InstrumentGuitar, "C", "major", true)
 	if err != nil || acorde == nil {
 		t.Fatalf("GetByRootSuffix: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestSyncSeedAtualizaFormaDoDicionario(t *testing.T) {
 		t.Errorf("gravadas = %d, esperava 1", gravadas)
 	}
 
-	depois, err := repo.GetByRootSuffix(ctx, "C", "major", true)
+	depois, err := repo.GetByRootSuffix(ctx, InstrumentGuitar, "C", "major", true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -75,7 +75,7 @@ func pitchClass(note string) int {
 // tônica ou erravam o baixo (revisão de 2026-09-23). As correções estão em
 // fixes.go; este teste impede que voltem.
 func TestEverySimpleShapeOnlyPlaysChordTones(t *testing.T) {
-	data, err := LoadSeed()
+	data, err := LoadSeed(InstrumentGuitar)
 	if err != nil {
 		t.Fatalf("LoadSeed: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestEverySimpleShapeOnlyPlaysChordTones(t *testing.T) {
 		}
 
 		for i, p := range c.Positions {
-			frets, _, _ := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			frets, _, _ := applyFix(InstrumentGuitar, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
 			conferidas++
 
 			var notas []int

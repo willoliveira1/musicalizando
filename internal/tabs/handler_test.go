@@ -123,6 +123,9 @@ func TestValidation(t *testing.T) {
 		{"nota inválida", func(in map[string]any) { in["tuning"] = []string{"H2", "A2", "D3", "G3", "B3", "E4"} }, "tuning"},
 		{"nota sem oitava", func(in map[string]any) { in["tuning"] = []string{"E", "A2", "D3", "G3", "B3", "E4"} }, "tuning"},
 		{"sem nome de afinação", func(in map[string]any) { in["tuningName"] = "" }, "tuningName"},
+		{"instrumento desconhecido", func(in map[string]any) { in["instrument"] = "cavaquinho" }, "instrument"},
+		{"baixo com 6 cordas", func(in map[string]any) { in["instrument"] = "bass" }, "tuning"},
+		{"violão com 4 cordas", func(in map[string]any) { in["tuning"] = []string{"E1", "A1", "D2", "G2"} }, "tuning"},
 		{"bpm 10", func(in map[string]any) { in["bpm"] = 10 }, "bpm"},
 		{"bpm 500", func(in map[string]any) { in["bpm"] = 500 }, "bpm"},
 		{"content sem version", func(in map[string]any) { in["content"] = json.RawMessage(`{"staves":[]}`) }, "content"},
@@ -169,4 +172,70 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// Instrumento da tablatura (Etapa 22): baixo e ukulele têm 4 cordas, e quem
+// não informa nada continua sendo violão (as tablaturas de antes).
+func TestInstrumento(t *testing.T) {
+	mux := newTestMux(t)
+
+	baixo := validInput()
+	baixo["title"] = "Linha de baixo"
+	baixo["instrument"] = "bass"
+	baixo["tuning"] = []string{"E1", "A1", "D2", "G2"}
+	baixo["tuningName"] = "bass-standard"
+
+	rec := do(t, mux, http.MethodPost, "/api/tabs", baixo)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST baixo: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	criada := decodeTab(t, rec)
+	if criada.Instrument != "bass" || len(criada.Tuning) != 4 {
+		t.Errorf("tablatura = %+v", criada)
+	}
+
+	// Sem instrumento informado: violão.
+	semInstrumento := decodeTab(t, do(t, mux, http.MethodPost, "/api/tabs", validInput()))
+	if semInstrumento.Instrument != "guitar" {
+		t.Errorf("instrumento padrão = %q, want guitar", semInstrumento.Instrument)
+	}
+
+	// O ukulele também tem 4 cordas.
+	uke := validInput()
+	uke["instrument"] = "ukulele"
+	uke["tuning"] = []string{"G4", "C4", "E4", "A4"}
+	uke["tuningName"] = "ukulele-standard"
+	if rec := do(t, mux, http.MethodPost, "/api/tabs", uke); rec.Code != http.StatusCreated {
+		t.Fatalf("POST ukulele: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+
+	// A lista mostra o instrumento de cada uma.
+	rec = do(t, mux, http.MethodGet, "/api/tabs", nil)
+	var lista struct {
+		Items []ListItem `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &lista); err != nil {
+		t.Fatal(err)
+	}
+	instrumentos := map[string]bool{}
+	for _, item := range lista.Items {
+		instrumentos[item.Instrument] = true
+	}
+	for _, esperado := range []string{"bass", "guitar", "ukulele"} {
+		if !instrumentos[esperado] {
+			t.Errorf("a lista não trouxe %s: %+v", esperado, lista.Items)
+		}
+	}
+
+	// Trocar o instrumento na edição também vale.
+	editada := validInput()
+	editada["instrument"] = "ukulele"
+	editada["tuning"] = []string{"G4", "C4", "E4", "A4"}
+	editada["tuningName"] = "ukulele-standard"
+	if rec := do(t, mux, http.MethodPut, path(criada.ID), editada); rec.Code != http.StatusOK {
+		t.Fatalf("PUT: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	if depois := decodeTab(t, do(t, mux, http.MethodGet, path(criada.ID), nil)); depois.Instrument != "ukulele" {
+		t.Errorf("depois do PUT = %+v", depois)
+	}
 }

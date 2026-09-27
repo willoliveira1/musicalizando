@@ -1,5 +1,5 @@
 import { TUNING_PRESETS } from "../music/tunings";
-import { STRING_COUNT, emptyColumn, type Column, type Stave } from "./model";
+import { DEFAULT_STRING_COUNT, emptyColumn, type Column, type Stave } from "./model";
 
 export type ParseResult = { staves: Stave[]; tuning: string[] | null; warnings: string[] };
 
@@ -12,8 +12,9 @@ const KNOWN_CHARS = /[-\d hpbrv/\\~|]/;
 
 type Block = { labels: string[]; rows: string[] };
 
-// Junta blocos de 6 linhas de tablatura seguidas; o resto do texto é ignorado.
-function findBlocks(text: string): Block[] {
+// Junta blocos de `strings` linhas de tablatura seguidas (6 no violão, 4 no
+// baixo e no ukulele); o resto do texto é ignorado.
+function findBlocks(text: string, strings: number): Block[] {
   const blocks: Block[] = [];
   let labels: string[] = [];
   let rows: string[] = [];
@@ -23,7 +24,7 @@ function findBlocks(text: string): Block[] {
     if (match) {
       labels.push(match[1]);
       rows.push(match[2].replace(/\|\s*$/, "").trimEnd());
-      if (rows.length === STRING_COUNT) {
+      if (rows.length === strings) {
         blocks.push({ labels, rows });
         labels = [];
         rows = [];
@@ -73,9 +74,9 @@ function blockToStave(block: Block, warnings: { unknown: number }): Stave {
 
     const count = Math.max(...perString.map((tokens) => tokens.length));
     for (let i = 0; i < count; i++) {
-      const column = emptyColumn();
+      const column = emptyColumn(perString.length);
       perString.forEach((tokens, line) => {
-        const stringIndex = STRING_COUNT - 1 - line;
+        const stringIndex = perString.length - 1 - line;
         column[stringIndex] = tokens[i] ?? "";
       });
       columns.push(column);
@@ -98,13 +99,17 @@ function tuningFromLabels(labels: string[]): string[] | null {
 }
 
 // Lê uma tablatura em texto (por exemplo copiada de um site).
-export function parseAsciiTab(text: string): ParseResult {
-  const blocks = findBlocks(text);
+export function parseAsciiTab(text: string, strings: number = DEFAULT_STRING_COUNT): ParseResult {
+  const blocks = findBlocks(text, strings);
   const warnings: string[] = [];
   const unknown = { unknown: 0 };
 
   if (blocks.length === 0) {
-    return { staves: [], tuning: null, warnings: ["Nenhuma tablatura encontrada no texto."] };
+    return {
+      staves: [],
+      tuning: null,
+      warnings: [`Nenhuma tablatura de ${strings} cordas encontrada no texto.`],
+    };
   }
 
   const staves = blocks.map((block) => blockToStave(block, unknown));

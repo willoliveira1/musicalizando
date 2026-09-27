@@ -7,6 +7,14 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.7.0 — 2026-09-27
+
+- Tablaturas de baixo e de ukulele, com 4 cordas e as afinações de cada um.
+- A tablatura de baixo toca com som de baixo, empacotado no app (funciona sem internet).
+- Trocar o instrumento de uma tablatura pronta avisa antes, quando as notas das cordas que somem seriam perdidas.
+- Acordes de ukulele: dicionário próprio, com os diagramas de 4 cordas, as notas e o som na afinação do instrumento.
+- O baixo não entra na tela de Acordes: não existe dicionário conferido de acordes de baixo, e na prática baixista toca notas, não formas.
+
 ## 1.6.0 — 2026-09-26
 
 - O menu lateral virou seu: arraste Repertório, Acordes e Tablaturas para cima ou para baixo para trocar a ordem.

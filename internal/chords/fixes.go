@@ -161,7 +161,12 @@ func fixKey(root, suffix string, position int) string {
 }
 
 // applyFix devolve a forma corrigida, ou a original quando não há correção.
-func applyFix(root, suffix string, position int, frets, fingers, barres []int) ([]int, []int, []int) {
+// As correções revisadas até aqui são todas do violão; o ukulele entrou na
+// Etapa 22 sem nenhuma (as formas dele ainda não foram conferidas uma a uma).
+func applyFix(instrument, root, suffix string, position int, frets, fingers, barres []int) ([]int, []int, []int) {
+	if instrument != InstrumentGuitar {
+		return frets, fingers, barres
+	}
 	fix, ok := shapeFixes[fixKey(root, suffix, position)]
 	if !ok {
 		return frets, fingers, barres

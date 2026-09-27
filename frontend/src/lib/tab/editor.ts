@@ -1,4 +1,4 @@
-import { MAX_FRET, STRING_COUNT, emptyColumn, type Column, type Stave, type TabDocument } from "./model";
+import { MAX_FRET, emptyColumn, type Column, type Stave, type TabDocument } from "./model";
 import { staveContentWidth } from "./render";
 
 export type Cursor = { stave: number; column: number; string: number }; // column pode ser == columns.length (fim)
@@ -34,7 +34,9 @@ export type EditorAction =
   | { type: "insertColumn" }
   | { type: "addStave" }
   | { type: "appendStaves"; staves: Stave[] }
-  | { type: "deleteStave"; stave: number };
+  | { type: "deleteStave"; stave: number }
+  // Troca o documento inteiro (mudar de instrumento redesenha as cordas).
+  | { type: "replaceDoc"; doc: TabDocument };
 
 // Dois dígitos viram um número só (1 e 2 = 12) se vierem rápido, na mesma célula.
 export const DIGIT_JOIN_MS = 800;
@@ -87,6 +89,16 @@ function replaceStave(doc: TabDocument, index: number, columns: Column[]): TabDo
 }
 
 export function reduce(state: EditorState, action: EditorAction, tuning: string[]): EditorState {
+  if (action.type === "replaceDoc") {
+    return {
+      ...state,
+      doc: action.doc,
+      cursor: { stave: 0, column: 0, string: 0 },
+      selection: null,
+      lastDigit: null,
+    };
+  }
+
   const { doc, cursor } = state;
   const stave = doc.staves[cursor.stave];
   if (!stave) return state;
@@ -165,7 +177,7 @@ export function reduce(state: EditorState, action: EditorAction, tuning: string[
 
     case "insertColumn": {
       const columns = [...stave.columns];
-      columns.splice(Math.min(cursor.column, columns.length), 0, emptyColumn());
+      columns.splice(Math.min(cursor.column, columns.length), 0, emptyColumn(tuning.length));
       return { ...state, doc: replaceStave(doc, cursor.stave, columns), selection: null, lastDigit: null };
     }
 
@@ -210,17 +222,17 @@ export function reduce(state: EditorState, action: EditorAction, tuning: string[
     }
 
     case "move":
-      return { ...state, cursor: move(doc, cursor, action.dir), lastDigit: null };
+      return { ...state, cursor: move(doc, cursor, action.dir, tuning.length), lastDigit: null };
 
     case "digit":
       return typeDigit(state, action.digit, action.now, tuning);
 
     case "technique":
-      return applyTechnique(state, action.token);
+      return applyTechnique(state, action.token, tuning.length);
 
     case "space": {
       if (cursor.column >= stave.columns.length) {
-        return append(state, emptyColumn(), tuning);
+        return append(state, emptyColumn(tuning.length), tuning);
       }
       return { ...state, cursor: { ...cursor, column: cursor.column + 1 }, lastDigit: null };
     }
@@ -233,7 +245,7 @@ export function reduce(state: EditorState, action: EditorAction, tuning: string[
         );
         return { ...state, doc: replaceStave(doc, cursor.stave, columns), lastDigit: null };
       }
-      return { ...state, cursor: move(doc, cursor, "left"), lastDigit: null };
+      return { ...state, cursor: move(doc, cursor, "left", tuning.length), lastDigit: null };
     }
 
     case "deleteColumn": {
@@ -265,11 +277,11 @@ export function reduce(state: EditorState, action: EditorAction, tuning: string[
   }
 }
 
-function move(doc: TabDocument, cursor: Cursor, dir: "left" | "right" | "up" | "down"): Cursor {
+function move(doc: TabDocument, cursor: Cursor, dir: "left" | "right" | "up" | "down", strings: number): Cursor {
   const stave = doc.staves[cursor.stave];
   switch (dir) {
     case "up":
-      return { ...cursor, string: Math.min(STRING_COUNT - 1, cursor.string + 1) };
+      return { ...cursor, string: Math.min(strings - 1, cursor.string + 1) };
     case "down":
       return { ...cursor, string: Math.max(0, cursor.string - 1) };
     case "left": {
@@ -316,7 +328,7 @@ function typeDigit(state: EditorState, digit: string, now: number, tuning: strin
   let next = state;
   // No fim do stave, o dígito cria a coluna.
   if (state.cursor.column >= state.doc.staves[state.cursor.stave].columns.length) {
-    next = append(state, emptyColumn(), tuning);
+    next = append(state, emptyColumn(tuning.length), tuning);
     next = { ...next, cursor: { ...next.cursor, column: next.cursor.column - 1 } };
   }
 
@@ -348,11 +360,11 @@ function typeDigit(state: EditorState, digit: string, now: number, tuning: strin
 
 // A técnica entra numa coluna própria depois da nota atual; o cursor para na
 // coluna seguinte, pronta para a próxima nota.
-function applyTechnique(state: EditorState, token: string): EditorState {
+function applyTechnique(state: EditorState, token: string, strings: number): EditorState {
   const { doc, cursor } = state;
   const stave = doc.staves[cursor.stave];
 
-  const techniqueColumn = emptyColumn();
+  const techniqueColumn = emptyColumn(strings);
   techniqueColumn[cursor.string] = token;
 
   const columns = [...stave.columns];
@@ -361,7 +373,7 @@ function applyTechnique(state: EditorState, token: string): EditorState {
 
   const next = at + 1;
   if (next !== columns.length) {
-    columns.splice(next, 0, emptyColumn());
+    columns.splice(next, 0, emptyColumn(strings));
   }
 
   return {

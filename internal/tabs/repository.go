@@ -12,7 +12,7 @@ func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
 func (r *Repository) List(ctx context.Context) ([]ListItem, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, title, tuning_name, bpm, updated_at FROM tabs ORDER BY updated_at DESC, id DESC
+		SELECT id, title, instrument, tuning_name, bpm, updated_at FROM tabs ORDER BY updated_at DESC, id DESC
 	`)
 	if err != nil {
 		return nil, err
@@ -22,7 +22,7 @@ func (r *Repository) List(ctx context.Context) ([]ListItem, error) {
 	items := []ListItem{}
 	for rows.Next() {
 		var item ListItem
-		if err := rows.Scan(&item.ID, &item.Title, &item.TuningName, &item.BPM, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.Instrument, &item.TuningName, &item.BPM, &item.UpdatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -35,8 +35,9 @@ func (r *Repository) Get(ctx context.Context, id int64) (Tab, error) {
 	var tab Tab
 	var tuning, content string
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, title, tuning, tuning_name, bpm, content, created_at, updated_at FROM tabs WHERE id = ?
-	`, id).Scan(&tab.ID, &tab.Title, &tuning, &tab.TuningName, &tab.BPM, &content, &tab.CreatedAt, &tab.UpdatedAt)
+		SELECT id, title, instrument, tuning, tuning_name, bpm, content, created_at, updated_at
+		FROM tabs WHERE id = ?
+	`, id).Scan(&tab.ID, &tab.Title, &tab.Instrument, &tuning, &tab.TuningName, &tab.BPM, &content, &tab.CreatedAt, &tab.UpdatedAt)
 	if err != nil {
 		return Tab{}, err
 	}
@@ -53,8 +54,8 @@ func (r *Repository) Create(ctx context.Context, in Input) (int64, error) {
 		return 0, err
 	}
 	res, err := r.db.ExecContext(ctx, `
-		INSERT INTO tabs (title, tuning, tuning_name, bpm, content) VALUES (?, ?, ?, ?, ?)
-	`, in.Title, string(tuning), in.TuningName, in.BPM, string(in.Content))
+		INSERT INTO tabs (title, instrument, tuning, tuning_name, bpm, content) VALUES (?, ?, ?, ?, ?, ?)
+	`, in.Title, in.Instrument, string(tuning), in.TuningName, in.BPM, string(in.Content))
 	if err != nil {
 		return 0, err
 	}
@@ -69,10 +70,10 @@ func (r *Repository) Update(ctx context.Context, id int64, in Input) error {
 	}
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE tabs
-		SET title = ?, tuning = ?, tuning_name = ?, bpm = ?, content = ?,
+		SET title = ?, instrument = ?, tuning = ?, tuning_name = ?, bpm = ?, content = ?,
 		    updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
 		WHERE id = ?
-	`, in.Title, string(tuning), in.TuningName, in.BPM, string(in.Content), id)
+	`, in.Title, in.Instrument, string(tuning), in.TuningName, in.BPM, string(in.Content), id)
 	if err != nil {
 		return err
 	}

@@ -80,3 +80,24 @@ test("a página não rola; só a área dos diagramas", async ({ page }) => {
   expect(pageScrolls).toBe(false);
   await expect(page.getByRole("region", { name: "Diagramas do acorde" })).toBeVisible();
 });
+
+// Acordes de ukulele (Etapa 22): dicionário próprio, 4 cordas.
+test("trocar para ukulele mostra as formas de 4 cordas", async ({ page }) => {
+  await page.goto("/#/acordes");
+  const primeiroDiagrama = page.locator("svg[data-frets]").first();
+
+  // No violão, a forma tem 6 casas (uma por corda).
+  await expect(primeiroDiagrama).toBeVisible();
+  const violao = (await primeiroDiagrama.getAttribute("data-frets")) ?? "";
+  expect(violao.split(",")).toHaveLength(6);
+
+  await page.getByLabel("Instrumento").getByText("Ukulele").click();
+
+  // No ukulele, 4 casas — e o primeiro C é 0,0,0,3.
+  await expect.poll(async () => (await primeiroDiagrama.getAttribute("data-frets"))?.split(",").length).toBe(4);
+  expect(await primeiroDiagrama.getAttribute("data-frets")).toBe("0,0,0,3");
+
+  // A escolha sobrevive ao recarregar (fica guardada no navegador).
+  await page.reload();
+  await expect.poll(async () => (await primeiroDiagrama.getAttribute("data-frets"))?.split(",").length).toBe(4);
+});

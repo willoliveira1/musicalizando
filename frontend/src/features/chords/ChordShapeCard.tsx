@@ -18,6 +18,8 @@ import { ChordDiagram } from "./ChordDiagram";
 export type ViewMode = "diagram" | "combined";
 
 type ChordShapeCardProps = {
+  // Afinação do instrumento (Etapa 22): as notas e os intervalos saem dela.
+  tuning?: string[];
   chord: Chord;
   shape: ChordShape;
   position: number; // 1, 2, 3...
@@ -41,6 +43,7 @@ export function ChordShapeCard({
   position,
   mode,
   spelling,
+  tuning,
   showChordName = false,
   onToggleFavorite,
   onEdit,
@@ -51,7 +54,7 @@ export function ChordShapeCard({
   playLoading = false,
 }: ChordShapeCardProps) {
   const name = displayChordName(chord.name, spelling);
-  const analysis = mode === "combined" ? analyzeShape(shape.frets, chord.root, chord.suffix, spelling) : null;
+  const analysis = mode === "combined" ? analyzeShape(shape.frets, chord.root, chord.suffix, spelling, tuning) : null;
 
   return (
     <Card withBorder padding="sm">

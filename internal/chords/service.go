@@ -12,33 +12,38 @@ const searchLimit = 50
 
 type Service struct {
 	repo *Repository
-	meta Meta
+	// Uma meta (tônicas e sufixos) por instrumento: o ukulele tem a lista dele.
+	meta map[string]Meta
 }
 
 // NewService monta a meta (tônicas e sufixos, na ordem do chords-db) a partir
 // do seed embutido.
 func NewService(repo *Repository) (*Service, error) {
-	data, err := LoadSeed()
-	if err != nil {
-		return nil, err
+	metas := map[string]Meta{}
+	for _, instrument := range Instruments {
+		data, err := LoadSeed(instrument)
+		if err != nil {
+			return nil, err
+		}
+		meta := Meta{Roots: make([]string, 0, len(data.Keys)), Suffixes: make([]SuffixMeta, 0, len(data.Suffixes))}
+		for _, root := range data.Keys {
+			meta.Roots = append(meta.Roots, SharpRoot(root))
+		}
+		for _, s := range data.Suffixes {
+			suffix := SharpSuffix(s)
+			meta.Suffixes = append(meta.Suffixes, SuffixMeta{Suffix: suffix, Label: SuffixLabel(suffix)})
+		}
+		metas[instrument] = meta
 	}
-	meta := Meta{Roots: make([]string, 0, len(data.Keys)), Suffixes: make([]SuffixMeta, 0, len(data.Suffixes))}
-	for _, root := range data.Keys {
-		meta.Roots = append(meta.Roots, SharpRoot(root))
-	}
-	for _, s := range data.Suffixes {
-		suffix := SharpSuffix(s)
-		meta.Suffixes = append(meta.Suffixes, SuffixMeta{Suffix: suffix, Label: SuffixLabel(suffix)})
-	}
-	return &Service{repo: repo, meta: meta}, nil
+	return &Service{repo: repo, meta: metas}, nil
 }
 
-func (s *Service) Meta() Meta { return s.meta }
+func (s *Service) Meta(instrument string) Meta { return s.meta[instrument] }
 
 // Get devolve o acorde com os shapes, ou nil se não existir. includeHidden
 // traz também as formas escondidas (a tela usa para poder mostrá-las de novo).
-func (s *Service) Get(ctx context.Context, root, suffix string, includeHidden bool) (*Chord, error) {
-	return s.repo.GetByRootSuffix(ctx, root, suffix, includeHidden)
+func (s *Service) Get(ctx context.Context, instrument, root, suffix string, includeHidden bool) (*Chord, error) {
+	return s.repo.GetByRootSuffix(ctx, instrument, root, suffix, includeHidden)
 }
 
 func (s *Service) ByID(ctx context.Context, id int64) (*Chord, error) {
@@ -53,12 +58,12 @@ func (s *Service) ByID(ctx context.Context, id int64) (*Chord, error) {
 }
 
 // Search busca pelo nome, com equivalência enarmônica ("Db7" acha "C#7").
-func (s *Service) Search(ctx context.Context, q string) ([]Chord, error) {
+func (s *Service) Search(ctx context.Context, instrument, q string) ([]Chord, error) {
 	prefix := ParseQuery(q)
 	if prefix == "" {
 		return []Chord{}, nil
 	}
-	return s.repo.Search(ctx, prefix, searchLimit)
+	return s.repo.Search(ctx, instrument, prefix, searchLimit)
 }
 
 const (
@@ -114,16 +119,23 @@ func validateShape(in ShapeInput, fields map[string]string) {
 }
 
 func (s *Service) validateChordName(in ShapeInput, fields map[string]string) {
-	if !slices.Contains(s.meta.Roots, in.Root) {
+	meta := s.meta[in.Instrument]
+	if !slices.Contains(meta.Roots, in.Root) {
 		fields["root"] = "Tônica desconhecida"
 	}
-	if !slices.ContainsFunc(s.meta.Suffixes, func(m SuffixMeta) bool { return m.Suffix == in.Suffix }) {
+	if !slices.ContainsFunc(meta.Suffixes, func(m SuffixMeta) bool { return m.Suffix == in.Suffix }) {
 		fields["suffix"] = "Tipo de acorde desconhecido"
 	}
 }
 
 // CreateShape grava um shape próprio e devolve o acorde inteiro.
 func (s *Service) CreateShape(ctx context.Context, in ShapeInput) (*Chord, error) {
+	if in.Instrument == "" {
+		in.Instrument = InstrumentGuitar
+	}
+	if !ValidInstrument(in.Instrument) {
+		return nil, apperr.Validation(map[string]string{"instrument": "Use guitar ou ukulele"})
+	}
 	fields := map[string]string{}
 	s.validateChordName(in, fields)
 	validateShape(in, fields)
@@ -131,7 +143,7 @@ func (s *Service) CreateShape(ctx context.Context, in ShapeInput) (*Chord, error
 		return nil, apperr.Validation(fields)
 	}
 
-	chordID, err := s.repo.CreateShape(ctx, in.Root, in.Suffix, in.Frets, in.Fingers, in.Barres)
+	chordID, err := s.repo.CreateShape(ctx, in.Instrument, in.Root, in.Suffix, in.Frets, in.Fingers, in.Barres)
 	if err != nil {
 		return nil, err
 	}
@@ -187,8 +199,8 @@ func (s *Service) SetFavorite(ctx context.Context, id int64, favorite bool) (*Sh
 	return nil, apperr.NotFound("Shape não encontrado")
 }
 
-func (s *Service) Favorites(ctx context.Context) ([]Chord, error) {
-	return s.repo.Favorites(ctx)
+func (s *Service) Favorites(ctx context.Context, instrument string) ([]Chord, error) {
+	return s.repo.Favorites(ctx, instrument)
 }
 
 // SetHidden esconde (ou mostra de novo) qualquer forma, sem apagar.
@@ -210,7 +222,7 @@ func (s *Service) Restore(ctx context.Context, chordID int64) (*Chord, error) {
 	if err != nil {
 		return nil, err
 	}
-	seed, err := SeedShapes(chord.Root, chord.Suffix)
+	seed, err := SeedShapes(chord.Instrument, chord.Root, chord.Suffix)
 	if err != nil {
 		return nil, err
 	}

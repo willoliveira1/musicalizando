@@ -37,12 +37,14 @@ import { displayChordName, displayNote, type Spelling } from "../../lib/chords/s
 import { QueryState } from "../../components/QueryState";
 import { ChordShapeCard, type ViewMode } from "./ChordShapeCard";
 import { ShapeEditorModal } from "./ShapeEditorModal";
+import { CHORD_INSTRUMENTS, chordTuning, type ChordInstrument } from "../../lib/chords/instruments";
 import { useStoredChoice } from "./useStoredChoice";
 import { usePlayChord } from "./usePlayChord";
 import type { PlayMode } from "../../lib/audio/chordEvents";
 
 const VIEW_MODE_KEY = "chords.viewMode";
 const PLAY_MODE_KEY = "chords.playMode";
+const INSTRUMENT_KEY = "chords.instrument";
 
 const DEFAULT_ROOT = "C";
 const DEFAULT_SUFFIX = "major";
@@ -69,9 +71,16 @@ export function ChordsPage() {
   const suffix = params.get("suffix") ?? DEFAULT_SUFFIX;
   const select = (next: { root: string; suffix: string }) => setParams(next);
 
-  const meta = useChordMeta();
+  // Instrumento do dicionário (Etapa 22): violão ou ukulele.
+  const [instrument, setInstrument] = useStoredChoice<ChordInstrument>(
+    INSTRUMENT_KEY,
+    "guitar",
+    CHORD_INSTRUMENTS.map((i) => i.id),
+  );
+  const tuning = chordTuning(instrument);
+  const meta = useChordMeta(instrument);
   const [showHidden, setShowHidden] = useState(false);
-  const chord = useChord(root, suffix, showHidden);
+  const chord = useChord(root, suffix, showHidden, instrument);
   // Só exibição: os dados continuam com sustenido, e a busca aceita as duas grafias.
   const spellingQuery = useChordSpelling();
   const spelling: Spelling = spellingQuery.data?.spelling ?? "sharp";
@@ -81,7 +90,7 @@ export function ChordsPage() {
   const [playMode, setPlayMode] = useStoredChoice<PlayMode>(PLAY_MODE_KEY, "strum", ["strum", "arpeggio"]);
   const { play, loading: playLoading } = usePlayChord();
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const favorites = useFavorites(favoritesOnly);
+  const favorites = useFavorites(favoritesOnly, instrument);
 
   const [editorOpen, editor] = useDisclosure(false);
   const [editing, setEditing] = useState<{ chord: Chord; shape: ChordShape } | null>(null);
@@ -107,10 +116,11 @@ export function ChordsPage() {
     chord: c,
     mode,
     spelling,
+    tuning,
     onToggleFavorite: toggleFavorite,
     onEdit: openEdit(c),
     onDelete: setDeleteTarget,
-    onPlay: (shape: ChordShape) => void play(shape.frets, playMode),
+    onPlay: (shape: ChordShape) => void play(shape.frets, playMode, tuning),
     onToggleHidden: (shape: ChordShape) =>
       setHidden.mutate(
         { id: shape.id, isHidden: !shape.isHidden },
@@ -125,7 +135,7 @@ export function ChordsPage() {
       title="Acordes"
       actions={
         <Group gap="sm" wrap="nowrap">
-          <ChordSearch spelling={spelling} onSelect={(c) => select({ root: c.root, suffix: c.suffix })} />
+          <ChordSearch spelling={spelling} instrument={instrument} onSelect={(c) => select({ root: c.root, suffix: c.suffix })} />
           <Button leftSection={<IconPlus size={16} />} onClick={openNewShape}>
             Novo shape
           </Button>
@@ -152,6 +162,12 @@ export function ChordsPage() {
                   ]}
                   value={spelling}
                   onChange={(value) => updateSpelling.mutate(value as Spelling)}
+                />
+                <SegmentedControl
+                  aria-label="Instrumento"
+                  data={CHORD_INSTRUMENTS.map((i) => ({ value: i.id, label: i.name }))}
+                  value={instrument}
+                  onChange={(value) => setInstrument(value as ChordInstrument)}
                 />
               </Group>
               <Group gap="xs" align="center">
@@ -324,10 +340,18 @@ export function ChordsPage() {
 }
 
 // Busca pelo nome, com equivalência enarmônica feita no backend ("Db7" → C#7).
-function ChordSearch({ spelling, onSelect }: { spelling: Spelling; onSelect: (chord: Chord) => void }) {
+function ChordSearch({
+  spelling,
+  instrument,
+  onSelect,
+}: {
+  spelling: Spelling;
+  instrument: ChordInstrument;
+  onSelect: (chord: Chord) => void;
+}) {
   const [text, setText] = useState("");
   const [debounced] = useDebouncedValue(text, 250);
-  const results = useChordSearch(debounced);
+  const results = useChordSearch(debounced, instrument);
   const items = results.data ?? [];
 
   return (

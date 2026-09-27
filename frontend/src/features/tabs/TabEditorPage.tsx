@@ -33,16 +33,20 @@ import { notifyError, notifySuccess } from "../../components/notify";
 import { formatDateTime } from "../../lib/format";
 import {
   CUSTOM_TUNING_ID,
-  TUNING_PRESETS,
+  INSTRUMENTS,
+  defaultTuning,
   isValidTuningNote,
+  presetsFor,
+  stringCountOf,
   tuningLabel,
   tuningPreset,
+  type Instrument,
 } from "../../lib/music/tunings";
 import { saveTextFile } from "../../api/desktop-save";
 import { selectedColumns } from "../../lib/tab/editor";
 import { exportFileName } from "../../lib/tab/export";
 import { historyReduce, initialHistory, type HistoryAction } from "../../lib/tab/history";
-import type { Stave } from "../../lib/tab/model";
+import { losesNotes, resizeDocument, type Stave } from "../../lib/tab/model";
 import { layoutStave, staveLines } from "../../lib/tab/render";
 import { renderTabText } from "../../lib/tab/render";
 import { log } from "../../log";
@@ -70,6 +74,7 @@ function Editor({ tab }: { tab: Tab }) {
   const deleteTab = useDeleteTab();
 
   const [title, setTitle] = useState(tab.title);
+  const [instrument, setInstrument] = useState<Instrument>(tab.instrument);
   const [tuning, setTuning] = useState(tab.tuning);
   const [tuningName, setTuningName] = useState(tab.tuningName);
   const [bpm, setBpm] = useState(tab.bpm);
@@ -92,7 +97,13 @@ function Editor({ tab }: { tab: Tab }) {
     }
     rawDispatch(action);
   };
-  const playback = usePlayback({ doc: state.doc, tuning, bpm });
+  const playback = usePlayback({
+    doc: state.doc,
+    tuning,
+    bpm,
+    // O baixo tem som próprio; ukulele soa bem com o do violão (Etapa 22).
+    audioInstrument: instrument === "bass" ? "bass" : "guitar",
+  });
   const selected = selectionRange(state.selection);
 
   // Com um trecho selecionado, tocar toca só ele.
@@ -104,10 +115,16 @@ function Editor({ tab }: { tab: Tab }) {
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [textOpen, text] = useDisclosure(false);
   const [importOpen, importModal] = useDisclosure(false);
+  // Trocar para um instrumento com menos cordas apaga as notas das cordas que
+  // somem: perguntar antes (Etapa 22).
+  const [trocaDeInstrumento, setTrocaDeInstrumento] = useState<{
+    instrumento: Instrument;
+    aplicar: () => void;
+  } | null>(null);
   const [deleteOpen, remove] = useDisclosure(false);
 
   const doc = state.doc;
-  const input: TabInput = { title, tuning, tuningName, bpm, content: doc };
+  const input: TabInput = { title, instrument, tuning, tuningName, bpm, content: doc };
   const latest = useRef(input);
   latest.current = input;
 
@@ -134,7 +151,27 @@ function Editor({ tab }: { tab: Tab }) {
       return;
     }
     scheduleSave();
-  }, [title, tuning, tuningName, bpm, doc, scheduleSave]);
+  }, [title, instrument, tuning, tuningName, bpm, doc, scheduleSave]);
+
+  const changeInstrument = (novo: Instrument) => {
+    if (novo === instrument) return;
+    const cordas = stringCountOf(novo);
+    const trocar = () => {
+      setInstrument(novo);
+      const preset = defaultTuning(novo);
+      setTuningName(preset.id);
+      setTuning(preset.notes);
+      if (cordas !== tuning.length) {
+        dispatch({ type: "replaceDoc", doc: resizeDocument(state.doc, cordas) });
+      }
+    };
+
+    if (cordas < tuning.length && losesNotes(state.doc, cordas)) {
+      setTrocaDeInstrumento({ instrumento: novo, aplicar: trocar });
+      return;
+    }
+    trocar();
+  };
 
   const changeTuning = (id: string) => {
     setTuningName(id);
@@ -206,10 +243,18 @@ function Editor({ tab }: { tab: Tab }) {
               w={260}
             />
             <Select
+              aria-label="Instrumento"
+              w={170}
+              data={INSTRUMENTS.map((i) => ({ value: i.id, label: i.name }))}
+              value={instrument}
+              onChange={(value) => value && changeInstrument(value as Instrument)}
+              allowDeselect={false}
+            />
+            <Select
               aria-label="Afinação"
               w={260}
               data={[
-                ...TUNING_PRESETS.map((p) => ({ value: p.id, label: p.name })),
+                ...presetsFor(instrument).map((p) => ({ value: p.id, label: p.name })),
                 { value: CUSTOM_TUNING_ID, label: "Personalizada…" },
               ]}
               value={tuningName}
@@ -306,6 +351,33 @@ function Editor({ tab }: { tab: Tab }) {
       />
 
       <ImportTabModal opened={importOpen} onClose={importModal.close} onConfirm={(staves) => importStaves(staves)} />
+
+      <Modal
+        opened={trocaDeInstrumento !== null}
+        onClose={() => setTrocaDeInstrumento(null)}
+        title="Trocar de instrumento"
+      >
+        <Stack>
+          <Text size="sm">
+            {INSTRUMENTS.find((i) => i.id === trocaDeInstrumento?.instrumento)?.name} tem menos cordas que o
+            instrumento atual. As notas que estão nas cordas que somem serão perdidas.
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setTrocaDeInstrumento(null)}>
+              Cancelar
+            </Button>
+            <Button
+              color="red"
+              onClick={() => {
+                trocaDeInstrumento?.aplicar();
+                setTrocaDeInstrumento(null);
+              }}
+            >
+              Trocar e perder as notas
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       <Modal opened={textOpen} onClose={text.close} title="Texto da tablatura" size="xl">
         <Stack>

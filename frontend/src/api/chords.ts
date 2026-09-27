@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ChordInstrument } from "../lib/chords/instruments";
 import { api } from "./client";
 
 export type ChordShape = {
@@ -13,6 +14,7 @@ export type ChordShape = {
 
 export type Chord = {
   id: number;
+  instrument: ChordInstrument;
   root: string;
   suffix: string;
   name: string;
@@ -24,20 +26,25 @@ export type ChordMeta = {
   suffixes: { suffix: string; label: string }[];
 };
 
-export function useChordMeta() {
+export function useChordMeta(instrument: ChordInstrument = "guitar") {
   return useQuery({
-    queryKey: ["chords", "meta"],
-    queryFn: () => api.get<ChordMeta>("/chords/meta"),
+    queryKey: ["chords", "meta", instrument],
+    queryFn: () => api.get<ChordMeta>(`/chords/meta?instrument=${instrument}`),
     staleTime: Infinity,
   });
 }
 
 // O acorde com os shapes, ou null se a combinação não existir.
-export function useChord(root: string, suffix: string, includeHidden = false) {
+export function useChord(
+  root: string,
+  suffix: string,
+  includeHidden = false,
+  instrument: ChordInstrument = "guitar",
+) {
   return useQuery({
-    queryKey: ["chords", "by-name", root, suffix, includeHidden],
+    queryKey: ["chords", "by-name", instrument, root, suffix, includeHidden],
     queryFn: async () => {
-      const params = new URLSearchParams({ root, suffix });
+      const params = new URLSearchParams({ root, suffix, instrument });
       if (includeHidden) params.set("includeHidden", "1");
       const data = await api.get<{ items: Chord[] }>(`/chords?${params}`);
       return data.items[0] ?? null;
@@ -47,12 +54,14 @@ export function useChord(root: string, suffix: string, includeHidden = false) {
   });
 }
 
-export function useChordSearch(q: string) {
+export function useChordSearch(q: string, instrument: ChordInstrument = "guitar") {
   const query = q.trim();
   return useQuery({
-    queryKey: ["chords", "search", query],
+    queryKey: ["chords", "search", instrument, query],
     queryFn: async () => {
-      const data = await api.get<{ items: Chord[] }>(`/chords?q=${encodeURIComponent(query)}`);
+      const data = await api.get<{ items: Chord[] }>(
+        `/chords?q=${encodeURIComponent(query)}&instrument=${instrument}`,
+      );
       return data.items;
     },
     enabled: query.length >= 1,
@@ -107,10 +116,10 @@ export function useRestoreChord() {
   return useChordMutation((chordId: number) => api.post<Chord>(`/chords/${chordId}/restore`));
 }
 
-export function useFavorites(enabled: boolean) {
+export function useFavorites(enabled: boolean, instrument: ChordInstrument = "guitar") {
   return useQuery({
-    queryKey: ["chords", "favorites"],
-    queryFn: async () => (await api.get<{ items: Chord[] }>("/chords/favorites")).items,
+    queryKey: ["chords", "favorites", instrument],
+    queryFn: async () => (await api.get<{ items: Chord[] }>(`/chords/favorites?instrument=${instrument}`)).items,
     enabled,
   });
 }

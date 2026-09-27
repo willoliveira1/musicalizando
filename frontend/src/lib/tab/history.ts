@@ -1,5 +1,5 @@
 import { DIGIT_JOIN_MS, initialState, reduce, type Cursor, type EditorAction, type EditorState } from "./editor";
-import { STRING_COUNT, type TabDocument } from "./model";
+import type { TabDocument } from "./model";
 
 export type History = { past: TabDocument[]; present: EditorState; future: TabDocument[] };
 
@@ -13,13 +13,13 @@ export function initialHistory(doc: TabDocument): History {
 
 // O cursor precisa continuar apontando para um lugar que existe depois de
 // desfazer (o documento pode ter menos colunas).
-function clampCursor(doc: TabDocument, cursor: Cursor): Cursor {
+function clampCursor(doc: TabDocument, cursor: Cursor, strings: number): Cursor {
   const stave = Math.max(0, Math.min(cursor.stave, doc.staves.length - 1));
   const columns = doc.staves[stave]?.columns.length ?? 0;
   return {
     stave,
     column: Math.min(cursor.column, columns),
-    string: Math.min(STRING_COUNT - 1, Math.max(0, cursor.string)),
+    string: Math.min(strings - 1, Math.max(0, cursor.string)),
   };
 }
 
@@ -41,7 +41,7 @@ export function historyReduce(history: History, action: HistoryAction, tuning: s
     const doc = past[past.length - 1];
     return {
       past: past.slice(0, -1),
-      present: { ...present, doc, cursor: clampCursor(doc, present.cursor), selection: null, lastDigit: null },
+      present: { ...present, doc, cursor: clampCursor(doc, present.cursor, tuning.length), selection: null, lastDigit: null },
       future: [present.doc, ...future],
     };
   }
@@ -51,7 +51,7 @@ export function historyReduce(history: History, action: HistoryAction, tuning: s
     const [doc, ...rest] = future;
     return {
       past: [...past, present.doc],
-      present: { ...present, doc, cursor: clampCursor(doc, present.cursor), selection: null, lastDigit: null },
+      present: { ...present, doc, cursor: clampCursor(doc, present.cursor, tuning.length), selection: null, lastDigit: null },
       future: rest,
     };
   }

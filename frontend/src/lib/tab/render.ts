@@ -1,4 +1,4 @@
-import { CONNECTING, STRING_COUNT, type Stave, type TabDocument, TECHNIQUES } from "./model";
+import { CONNECTING, type Stave, type TabDocument, TECHNIQUES } from "./model";
 
 export type Segment = { kind: "sep" | "cell" | "end" | "pad"; text: string; column?: number; first?: boolean };
 export type LineLayout = { stringIndex: number; label: string; segments: Segment[] };
@@ -30,7 +30,7 @@ export function layoutStave(stave: Stave, tuning: string[], staveWidth: number):
   const separators = stave.columns.map((_, i) => separatorBefore(stave, i));
 
   const lines: LineLayout[] = [];
-  for (let stringIndex = STRING_COUNT - 1; stringIndex >= 0; stringIndex--) {
+  for (let stringIndex = tuning.length - 1; stringIndex >= 0; stringIndex--) {
     const segments: Segment[] = [];
     let length = 0;
 

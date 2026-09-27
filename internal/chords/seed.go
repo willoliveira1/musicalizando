@@ -10,10 +10,27 @@ import (
 	"strings"
 )
 
-// chords-db 0.5.1 (MIT, ver seed/LICENSE-chords-db.txt).
+// chords-db 0.5.1 (MIT, ver seed/LICENSE-chords-db.txt). O baixo não está no
+// chords-db e nem se usa na prática: baixista toca notas, não formas (Etapa 22).
 //
 //go:embed seed/guitar.json
 var guitarJSON []byte
+
+//go:embed seed/ukulele.json
+var ukuleleJSON []byte
+
+const (
+	InstrumentGuitar  = "guitar"
+	InstrumentUkulele = "ukulele"
+)
+
+// Instruments são os instrumentos que têm dicionário, na ordem em que a tela
+// os oferece.
+var Instruments = []string{InstrumentGuitar, InstrumentUkulele}
+
+func ValidInstrument(instrument string) bool {
+	return instrument == InstrumentGuitar || instrument == InstrumentUkulele
+}
 
 type SeedPosition struct {
 	Frets    []int `json:"frets"` // relativas ao baseFret
@@ -36,10 +53,14 @@ type SeedData struct {
 }
 
 // LoadSeed lê o JSON do chords-db embutido no binário.
-func LoadSeed() (*SeedData, error) {
+func LoadSeed(instrument string) (*SeedData, error) {
+	raw := guitarJSON
+	if instrument == InstrumentUkulele {
+		raw = ukuleleJSON
+	}
 	var data SeedData
-	if err := json.Unmarshal(guitarJSON, &data); err != nil {
-		return nil, fmt.Errorf("chords-db: %w", err)
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, fmt.Errorf("chords-db (%s): %w", instrument, err)
 	}
 	return &data, nil
 }
@@ -76,17 +97,27 @@ func absoluteAll(frets []int, baseFret int) []int {
 	return out
 }
 
-// Seed carrega o chords-db no banco se ainda não houver acordes.
+// Seed carrega os dicionários do chords-db que ainda não estiverem no banco
+// (um por instrumento).
 func Seed(ctx context.Context, db *sql.DB) error {
+	for _, instrument := range Instruments {
+		if err := seedInstrument(ctx, db, instrument); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func seedInstrument(ctx context.Context, db *sql.DB, instrument string) error {
 	var count int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM chords`).Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM chords WHERE instrument = ?`, instrument).Scan(&count); err != nil {
 		return err
 	}
 	if count > 0 {
 		return nil
 	}
 
-	data, err := LoadSeed()
+	data, err := LoadSeed(instrument)
 	if err != nil {
 		return err
 	}
@@ -102,8 +133,8 @@ func Seed(ctx context.Context, db *sql.DB) error {
 		root, suffix := SharpRoot(c.Key), SharpSuffix(c.Suffix)
 		name := DisplayName(root, suffix)
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO chords (root, suffix, name, search_name) VALUES (?, ?, ?, ?)
-		`, root, suffix, name, strings.ToLower(name))
+			INSERT INTO chords (instrument, root, suffix, name, search_name) VALUES (?, ?, ?, ?, ?)
+		`, instrument, root, suffix, name, strings.ToLower(name))
 		if err != nil {
 			return fmt.Errorf("acorde %s: %w", name, err)
 		}
@@ -112,7 +143,7 @@ func Seed(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 		for i, p := range c.Positions {
-			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			f, fg, br := applyFix(instrument, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
 			frets, _ := json.Marshal(f)
 			fingers, _ := json.Marshal(fg)
 			barres, _ := json.Marshal(br)
@@ -143,8 +174,8 @@ type SeedShape struct {
 
 // SeedShapes devolve as formas originais de um acorde (vazio se o acorde não
 // existir no chords-db, por exemplo um criado pelo usuário).
-func SeedShapes(root, suffix string) ([]SeedShape, error) {
-	data, err := LoadSeed()
+func SeedShapes(instrument, root, suffix string) ([]SeedShape, error) {
+	data, err := LoadSeed(instrument)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +185,7 @@ func SeedShapes(root, suffix string) ([]SeedShape, error) {
 		}
 		shapes := make([]SeedShape, 0, len(c.Positions))
 		for i, p := range c.Positions {
-			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			f, fg, br := applyFix(instrument, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
 			shapes = append(shapes, SeedShape{Frets: f, Fingers: fg, Barres: br})
 		}
 		return shapes, nil
@@ -179,7 +210,19 @@ func SeedShapes(root, suffix string) ([]SeedShape, error) {
 // Roda a cada início do app: comparar ~1.200 formas é barato e só escreve o
 // que está diferente. Devolve quantas formas foram gravadas.
 func SyncSeed(ctx context.Context, db *sql.DB) (int, error) {
-	data, err := LoadSeed()
+	total := 0
+	for _, instrument := range Instruments {
+		n, err := syncInstrument(ctx, db, instrument)
+		if err != nil {
+			return 0, err
+		}
+		total += n
+	}
+	return total, nil
+}
+
+func syncInstrument(ctx context.Context, db *sql.DB, instrument string) (int, error) {
+	data, err := LoadSeed(instrument)
 	if err != nil {
 		return 0, err
 	}
@@ -195,12 +238,14 @@ func SyncSeed(ctx context.Context, db *sql.DB) (int, error) {
 		root, suffix := SharpRoot(c.Key), SharpSuffix(c.Suffix)
 
 		var chordID int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM chords WHERE root = ? AND suffix = ?`, root, suffix).Scan(&chordID)
+		err := tx.QueryRowContext(ctx, `
+			SELECT id FROM chords WHERE instrument = ? AND root = ? AND suffix = ?
+		`, instrument, root, suffix).Scan(&chordID)
 		if errors.Is(err, sql.ErrNoRows) {
 			name := DisplayName(root, suffix)
 			res, insErr := tx.ExecContext(ctx, `
-				INSERT INTO chords (root, suffix, name, search_name) VALUES (?, ?, ?, ?)
-			`, root, suffix, name, strings.ToLower(name))
+				INSERT INTO chords (instrument, root, suffix, name, search_name) VALUES (?, ?, ?, ?, ?)
+			`, instrument, root, suffix, name, strings.ToLower(name))
 			if insErr != nil {
 				return 0, insErr
 			}
@@ -217,7 +262,7 @@ func SyncSeed(ctx context.Context, db *sql.DB) (int, error) {
 		}
 
 		for i, p := range c.Positions {
-			f, fg, br := applyFix(root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			f, fg, br := applyFix(instrument, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
 			frets, fingers, barres := toJSON(f), toJSON(fg), toJSON(br)
 
 			atual, existe := existentes[i]

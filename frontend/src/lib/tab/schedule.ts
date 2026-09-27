@@ -1,6 +1,6 @@
 import type { NoteEvent } from "../audio/engine";
 import { fretMidi } from "../music/notes";
-import { CONNECTING, STRING_COUNT, isTechniqueColumn, type TabDocument } from "./model";
+import { CONNECTING, isTechniqueColumn, type TabDocument } from "./model";
 
 export type PlayStep = { time: number; stave: number; column: number };
 
@@ -28,7 +28,7 @@ export function buildSchedule(
   to?: Position,
 ): Schedule {
   const step = stepSeconds(bpm, speed);
-  const pending: (string | null)[] = Array.from({ length: STRING_COUNT }, () => null);
+  const pending: (string | null)[] = Array.from({ length: tuning.length }, () => null);
   const started: { midi: number; time: number; velocity: number; string: number }[] = [];
   const steps: PlayStep[] = [];
   let time = 0;

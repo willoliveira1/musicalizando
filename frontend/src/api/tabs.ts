@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TabDocument } from "../lib/tab/model";
 import { api } from "./client";
 
+import type { Instrument } from "../lib/music/tunings";
+
 export type TabListItem = {
   id: number;
   title: string;
+  instrument: Instrument;
   tuningName: string;
   bpm: number;
   updatedAt: string;
@@ -13,7 +16,8 @@ export type TabListItem = {
 export type Tab = {
   id: number;
   title: string;
-  tuning: string[]; // índice 0 = 6ª corda
+  instrument: Instrument;
+  tuning: string[]; // índice 0 = corda de número mais alto
   tuningName: string;
   bpm: number;
   content: TabDocument;
@@ -22,6 +26,7 @@ export type Tab = {
 };
 
 export type TabInput = {
+  instrument?: Instrument;
   title: string;
   tuning: string[];
   tuningName: string;

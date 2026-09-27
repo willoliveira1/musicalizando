@@ -1,4 +1,4 @@
-import { Button, Group, Table, Text } from "@mantine/core";
+import { Button, Group, Menu, Table, Text } from "@mantine/core";
 import { IconFileImport, IconPlus } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { useNavigate } from "react-router";
@@ -8,7 +8,7 @@ import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
 import { notifyError } from "../../components/notify";
 import { formatDateTime } from "../../lib/format";
-import { CUSTOM_TUNING_ID, TUNING_PRESETS } from "../../lib/music/tunings";
+import { CUSTOM_TUNING_ID, INSTRUMENTS, defaultTuning, type Instrument } from "../../lib/music/tunings";
 import { newDocument, type Stave } from "../../lib/tab/model";
 import { ImportTabModal } from "./ImportTabModal";
 import { tuningLabel } from "../../lib/music/tunings";
@@ -22,12 +22,18 @@ export function TabsPage() {
 
   const [importOpen, importModal] = useDisclosure(false);
 
-  const create = (title = "Sem título", staves?: Stave[], tuning?: string[] | null) =>
+  const create = (
+    title = "Sem título",
+    staves?: Stave[],
+    tuning?: string[] | null,
+    instrument: Instrument = "guitar",
+  ) =>
     createTab.mutate(
       {
         title,
-        tuning: tuning ?? TUNING_PRESETS[0].notes,
-        tuningName: tuning && tuning !== TUNING_PRESETS[0].notes ? CUSTOM_TUNING_ID : TUNING_PRESETS[0].id,
+        instrument,
+        tuning: tuning ?? defaultTuning(instrument).notes,
+        tuningName: tuning ? CUSTOM_TUNING_ID : defaultTuning(instrument).id,
         bpm: DEFAULT_BPM,
         content: staves ? { ...newDocument(), staves } : newDocument(),
       },
@@ -45,9 +51,23 @@ export function TabsPage() {
           <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={importModal.open}>
             Importar ASCII
           </Button>
-          <Button leftSection={<IconPlus size={16} />} loading={createTab.isPending} onClick={() => create()}>
-            Nova tablatura
-          </Button>
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <Button leftSection={<IconPlus size={16} />} loading={createTab.isPending}>
+                Nova tablatura
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {INSTRUMENTS.map((instrumento) => (
+                <Menu.Item
+                  key={instrumento.id}
+                  onClick={() => create("Sem título", undefined, null, instrumento.id)}
+                >
+                  {instrumento.name}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
         </Group>
       }
       scrollLabel="Lista de tablaturas"
@@ -69,6 +89,7 @@ export function TabsPage() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Título</Table.Th>
+                  <Table.Th>Instrumento</Table.Th>
                   <Table.Th>Afinação</Table.Th>
                   <Table.Th>Atualizada em</Table.Th>
                 </Table.Tr>
@@ -83,6 +104,7 @@ export function TabsPage() {
                     <Table.Td>
                       <Text fw={500}>{tab.title}</Text>
                     </Table.Td>
+                    <Table.Td>{INSTRUMENTS.find((i) => i.id === tab.instrument)?.name ?? tab.instrument}</Table.Td>
                     <Table.Td>{tuningLabel(tab.tuningName, [])}</Table.Td>
                     <Table.Td>{formatDateTime(tab.updatedAt)}</Table.Td>
                   </Table.Tr>

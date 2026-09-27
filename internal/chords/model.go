@@ -13,11 +13,13 @@ type Shape struct {
 }
 
 type Chord struct {
-	ID     int64   `json:"id"`
-	Root   string  `json:"root"`
-	Suffix string  `json:"suffix"`
-	Name   string  `json:"name"`
-	Shapes []Shape `json:"shapes,omitempty"`
+	ID int64 `json:"id"`
+	// Instrument: guitar ou ukulele (o baixo não tem dicionário — Etapa 22).
+	Instrument string  `json:"instrument"`
+	Root       string  `json:"root"`
+	Suffix     string  `json:"suffix"`
+	Name       string  `json:"name"`
+	Shapes     []Shape `json:"shapes,omitempty"`
 }
 
 type SuffixMeta struct {
@@ -32,11 +34,12 @@ type Meta struct {
 
 // ShapeInput é o corpo de criação/edição de um shape próprio.
 type ShapeInput struct {
-	Root    string `json:"root"`
-	Suffix  string `json:"suffix"`
-	Frets   []int  `json:"frets"`
-	Fingers []int  `json:"fingers"`
-	Barres  []int  `json:"barres"`
+	Instrument string `json:"instrument"`
+	Root       string `json:"root"`
+	Suffix     string `json:"suffix"`
+	Frets      []int  `json:"frets"`
+	Fingers    []int  `json:"fingers"`
+	Barres     []int  `json:"barres"`
 }
 
 type HiddenInput struct {

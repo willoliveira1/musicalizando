@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -15,7 +16,6 @@ import (
 const (
 	maxTitle      = 200
 	maxTuningName = 40
-	stringCount   = 6
 	minBPM        = 20
 	maxBPM        = 300
 	maxContent    = 1 << 20 // 1 MB
@@ -84,9 +84,19 @@ func validate(in Input) (Input, error) {
 		fields["title"] = "Informe um título de 1 a 200 caracteres"
 	}
 
-	if len(in.Tuning) != stringCount {
-		fields["tuning"] = "A afinação precisa ter 6 cordas"
-	} else {
+	// O instrumento manda no número de cordas (Etapa 22).
+	in.Instrument = strings.TrimSpace(in.Instrument)
+	if in.Instrument == "" {
+		in.Instrument = InstrumentGuitar
+	}
+	cordas, conhecido := stringsPerInstrument[in.Instrument]
+	if !conhecido {
+		fields["instrument"] = "Use guitar, bass ou ukulele"
+	}
+
+	if conhecido && len(in.Tuning) != cordas {
+		fields["tuning"] = fmt.Sprintf("A afinação precisa ter %d cordas", cordas)
+	} else if conhecido {
 		for _, note := range in.Tuning {
 			if !notePattern.MatchString(note) {
 				fields["tuning"] = "Use notas como E2, A#3 ou Db4"

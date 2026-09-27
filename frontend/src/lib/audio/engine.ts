@@ -9,17 +9,27 @@ export type NoteEvent = {
   velocity?: number; // 0..127 (padrão 100)
 };
 
+// Qual som tocar. Violão e ukulele usam o violão aço (o ukulele soa na oitava
+// dele, que está dentro da faixa das amostras); o baixo tem som próprio,
+// senão as notas graves sairiam de amostras esticadas (Etapa 22).
+export type AudioInstrument = "guitar" | "bass";
+
 // Todo o resto do app fala com o áudio só por aqui: trocar de biblioteca
 // (ou de instrumento) mexe só neste arquivo.
 export interface GuitarAudio {
-  ensureLoaded(): Promise<void>; // cria/retoma o AudioContext e carrega o som (pode chamar sempre)
+  // Cria/retoma o AudioContext e carrega o som pedido (pode chamar sempre).
+  ensureLoaded(instrument?: AudioInstrument): Promise<void>;
   play(events: NoteEvent[]): void;
   stopAll(): void;
   now(): number;
 }
 
-// O som fica dentro do app (funciona sem internet). Ver public/soundfonts/CREDITS.md.
-const INSTRUMENT_URL = "/soundfonts/acoustic_guitar_steel-mp3.js";
+// Os sons ficam dentro do app (funciona sem internet). Ver
+// public/soundfonts/CREDITS.md.
+const INSTRUMENT_URLS: Record<AudioInstrument, string> = {
+  guitar: "/soundfonts/acoustic_guitar_steel-mp3.js",
+  bass: "/soundfonts/electric_bass_finger-mp3.js",
+};
 const DEFAULT_VELOCITY = 100;
 const SCHEDULE_AHEAD = 0.05; // folga para o áudio começar junto
 
@@ -27,28 +37,33 @@ type Instrument = ReturnType<typeof Soundfont>;
 
 class SmplrGuitarAudio implements GuitarAudio {
   private context: AudioContext | null = null;
-  private instrument: Instrument | null = null;
-  private loading: Promise<void> | null = null;
+  // Um som carregado por instrumento: quem só toca violão nunca baixa o baixo.
+  private instruments = new Map<AudioInstrument, Instrument>();
+  private loading = new Map<AudioInstrument, Promise<void>>();
+  private current: AudioInstrument = "guitar";
 
   // Precisa ser chamado dentro do clique: o navegador só deixa o áudio
   // começar depois de um gesto do usuário.
-  ensureLoaded(): Promise<void> {
-    if (!this.loading) {
-      this.loading = this.load().catch((error: unknown) => {
-        this.loading = null; // deixa tentar de novo no próximo clique
+  ensureLoaded(instrument: AudioInstrument = "guitar"): Promise<void> {
+    this.current = instrument;
+    let loading = this.loading.get(instrument);
+    if (!loading) {
+      loading = this.load(instrument).catch((error: unknown) => {
+        this.loading.delete(instrument); // deixa tentar de novo no próximo clique
         throw error;
       });
+      this.loading.set(instrument, loading);
     }
-    return this.loading.then(() => this.resume());
+    return loading.then(() => this.resume());
   }
 
-  private async load(): Promise<void> {
-    const context = new AudioContext();
-    const instrument = Soundfont(context, { instrumentUrl: INSTRUMENT_URL });
+  private async load(name: AudioInstrument): Promise<void> {
+    const context = (this.context ??= new AudioContext());
+    const url = INSTRUMENT_URLS[name];
+    const instrument = Soundfont(context, { instrumentUrl: url });
     await instrument.ready;
-    this.context = context;
-    this.instrument = instrument;
-    log.info("audio.loaded", { instrument: INSTRUMENT_URL });
+    this.instruments.set(name, instrument);
+    log.info("audio.loaded", { instrument: url });
   }
 
   private async resume(): Promise<void> {
@@ -58,7 +73,7 @@ class SmplrGuitarAudio implements GuitarAudio {
   }
 
   play(events: NoteEvent[]): void {
-    const instrument = this.instrument;
+    const instrument = this.instruments.get(this.current);
     if (!instrument) return;
     const start = this.now() + SCHEDULE_AHEAD;
     for (const event of events) {
@@ -72,7 +87,9 @@ class SmplrGuitarAudio implements GuitarAudio {
   }
 
   stopAll(): void {
-    this.instrument?.stop();
+    for (const instrument of this.instruments.values()) {
+      instrument.stop();
+    }
   }
 
   now(): number {

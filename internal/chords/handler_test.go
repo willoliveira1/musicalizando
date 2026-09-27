@@ -39,7 +39,7 @@ func get(t *testing.T, mux *http.ServeMux, path string) *httptest.ResponseRecord
 
 func TestSearchPutsExactNameFirst(t *testing.T) {
 	_, svc := newTestMux(t)
-	items, err := svc.Search(context.Background(), "c#m")
+	items, err := svc.Search(context.Background(), InstrumentGuitar, "c#m")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSearchPutsExactNameFirst(t *testing.T) {
 
 func TestSearchEnharmonic(t *testing.T) {
 	_, svc := newTestMux(t)
-	items, _ := svc.Search(context.Background(), "Db7")
+	items, _ := svc.Search(context.Background(), InstrumentGuitar, "Db7")
 	if len(items) == 0 || items[0].Name != "C#7" {
 		t.Fatalf("primeiro resultado = %+v, want C#7", items)
 	}
@@ -146,16 +146,16 @@ func TestSeedUsesSharpNames(t *testing.T) {
 	_, svc := newTestMux(t)
 	ctx := context.Background()
 
-	c, err := svc.Get(ctx, "D#", "minor", false)
+	c, err := svc.Get(ctx, InstrumentGuitar, "D#", "minor", false)
 	if err != nil || c == nil || c.Name != "D#m" {
 		t.Fatalf("D# menor = %+v (%v)", c, err)
 	}
-	if old, _ := svc.Get(ctx, "Eb", "minor", false); old != nil {
+	if old, _ := svc.Get(ctx, InstrumentGuitar, "Eb", "minor", false); old != nil {
 		t.Errorf("Eb não deveria existir mais: %+v", old)
 	}
 
 	// Buscar pela grafia antiga continua achando.
-	items, _ := svc.Search(ctx, "Ebm")
+	items, _ := svc.Search(ctx, InstrumentGuitar, "Ebm")
 	if len(items) == 0 || items[0].Name != "D#m" {
 		t.Errorf("busca por Ebm = %+v, want D#m", items)
 	}

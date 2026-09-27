@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { notifyErrorMessage } from "../../components/notify";
-import { getGuitarAudio } from "../../lib/audio/engine";
+import { getGuitarAudio, type AudioInstrument } from "../../lib/audio/engine";
 import type { Selection } from "../../lib/tab/editor";
 import type { TabDocument } from "../../lib/tab/model";
 import { buildSchedule, type PlayStep, type Position } from "../../lib/tab/schedule";
@@ -10,6 +10,8 @@ export type PlaybackOptions = {
   doc: TabDocument;
   tuning: string[];
   bpm: number;
+  // Som a usar: o baixo tem o dele (Etapa 22).
+  audioInstrument?: AudioInstrument;
 };
 
 export const MIN_SPEED = 0.25;
@@ -18,7 +20,7 @@ export const MAX_SPEED = 1;
 // O fim do trecho ainda precisa soar um pouco depois do último passo.
 const TAIL_SECONDS = 0.2;
 
-export function usePlayback({ doc, tuning, bpm }: PlaybackOptions) {
+export function usePlayback({ doc, tuning, bpm, audioInstrument = "guitar" }: PlaybackOptions) {
   const [playing, setPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState<Position | null>(null);
   const [speed, setSpeed] = useState(MAX_SPEED);
@@ -43,7 +45,7 @@ export function usePlayback({ doc, tuning, bpm }: PlaybackOptions) {
     async (range?: { from?: Position; to?: Position }) => {
       const audio = getGuitarAudio();
       try {
-        await audio.ensureLoaded();
+        await audio.ensureLoaded(audioInstrument);
       } catch (error) {
         log.error("audio.load_failed", { message: error instanceof Error ? error.message : String(error) });
         notifyErrorMessage("Não foi possível carregar o som");

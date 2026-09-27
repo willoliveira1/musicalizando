@@ -24,8 +24,26 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/chords/{id}", h.get)
 }
 
+// instrumentOf lê ?instrument= (padrão violão) e recusa o que não conhece: o
+// baixo, por exemplo, não tem dicionário de acordes (Etapa 22).
+func instrumentOf(r *http.Request) (string, error) {
+	instrument := r.URL.Query().Get("instrument")
+	if instrument == "" {
+		return InstrumentGuitar, nil
+	}
+	if !ValidInstrument(instrument) {
+		return "", apperr.Validation(map[string]string{"instrument": "Use guitar ou ukulele"})
+	}
+	return instrument, nil
+}
+
 func (h *Handler) meta(w http.ResponseWriter, r *http.Request) {
-	api.WriteJSON(w, http.StatusOK, h.svc.Meta())
+	instrument, err := instrumentOf(r)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, h.svc.Meta(instrument))
 }
 
 // list: ?root=&suffix= devolve 0 ou 1 acorde com shapes; ?q= busca pelo nome
@@ -33,10 +51,15 @@ func (h *Handler) meta(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	root, suffix := query.Get("root"), query.Get("suffix")
+	instrument, err := instrumentOf(r)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
 
 	switch {
 	case root != "" && suffix != "":
-		c, err := h.svc.Get(r.Context(), root, suffix, query.Get("includeHidden") == "1")
+		c, err := h.svc.Get(r.Context(), instrument, root, suffix, query.Get("includeHidden") == "1")
 		if err != nil {
 			api.WriteError(w, r, err)
 			return
@@ -47,7 +70,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 		api.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 	case query.Has("q"):
-		items, err := h.svc.Search(r.Context(), query.Get("q"))
+		items, err := h.svc.Search(r.Context(), instrument, query.Get("q"))
 		if err != nil {
 			api.WriteError(w, r, err)
 			return
@@ -73,7 +96,12 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) favorites(w http.ResponseWriter, r *http.Request) {
-	items, err := h.svc.Favorites(r.Context())
+	instrument, err := instrumentOf(r)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	items, err := h.svc.Favorites(r.Context(), instrument)
 	if err != nil {
 		api.WriteError(w, r, err)
 		return

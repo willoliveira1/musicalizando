@@ -9,7 +9,7 @@ import { log } from "../../log";
 export function usePlayChord() {
   const [loading, setLoading] = useState(false);
 
-  async function play(frets: number[], mode: PlayMode) {
+  async function play(frets: number[], mode: PlayMode, tuning?: string[]) {
     const audio = getGuitarAudio();
     setLoading(true);
     try {
@@ -23,7 +23,7 @@ export function usePlayChord() {
     }
 
     audio.stopAll();
-    audio.play(chordEvents(frets, mode));
+    audio.play(chordEvents(frets, mode, tuning));
     log.debug("audio.played", { mode, frets: frets.join(",") });
   }
 

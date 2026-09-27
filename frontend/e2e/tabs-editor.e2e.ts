@@ -7,9 +7,13 @@ import { layoutStave, staveLines } from "../src/lib/tab/render";
 const editor = (page: Page) => page.getByLabel("Editor de tablatura");
 const tabText = (page: Page) => page.getByRole("dialog", { name: "Texto da tablatura" });
 
-async function newTab(page: Page) {
+// "Nova tablatura" abre o menu de instrumentos (Etapa 22).
+async function newTab(page: Page, instrumento = "Violão / Guitarra") {
   await page.goto("/#/tabs");
   await page.getByRole("button", { name: "Nova tablatura" }).first().click();
+  // Espera o menu abrir de fato: clicar durante a transição perde o clique.
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByRole("menuitem", { name: instrumento }).click();
   await expect(page).toHaveURL(/#\/tabs\/\d+$/);
   await expect(editor(page)).toBeFocused();
 }
@@ -139,4 +143,55 @@ test("dá para digitar o BPM sem ele corrigir a cada tecla", async ({ page }) =>
 
   await page.reload();
   await expect(page.getByLabel("BPM")).toHaveValue("140");
+});
+
+// --- Baixo e ukulele (Etapa 22) ---
+
+test("tablatura de baixo tem 4 linhas e usa o som do baixo", async ({ page }) => {
+  await newTab(page, "Baixo");
+
+  // Afinação de baixo, já escolhida com o instrumento.
+  await expect(page.getByRole("combobox", { name: "Instrumento" })).toHaveValue("Baixo");
+  await expect(page.getByRole("combobox", { name: "Afinação" })).toHaveValue("Padrão (E A D G)");
+
+  await page.keyboard.press("5");
+  await page.getByRole("button", { name: "Ver texto" }).click();
+  const texto = await tabText(page).innerText();
+  const linhas = texto.split("\n").filter((l) => l.includes("|"));
+  expect(linhas).toHaveLength(4);
+  expect(linhas[3]).toContain("5"); // E1, a mais grave
+
+  await page.keyboard.press("Escape");
+
+  // Tocar pede o som de baixo, não o do violão.
+  await page.getByRole("button", { name: "Tocar", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.__agregaAudioInstrument))
+    .toBe("bass");
+});
+
+test("trocar de violão para baixo avisa que notas serão perdidas", async ({ page }) => {
+  await newTab(page);
+
+  // Uma nota na 1ª corda (a que some ao virar baixo).
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("7");
+
+  await page.getByRole("combobox", { name: "Instrumento" }).click();
+  await page.getByRole("option", { name: "Baixo" }).click();
+
+  const aviso = page.getByRole("dialog", { name: "Trocar de instrumento" });
+  await expect(aviso).toBeVisible();
+  await aviso.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("combobox", { name: "Instrumento" })).toHaveValue("Violão / Guitarra");
+
+  // Confirmando, a tablatura passa a ter 4 cordas.
+  await page.getByRole("combobox", { name: "Instrumento" }).click();
+  await page.getByRole("option", { name: "Baixo" }).click();
+  await page.getByRole("button", { name: "Trocar e perder as notas" }).click();
+  await expect(page.getByRole("combobox", { name: "Instrumento" })).toHaveValue("Baixo");
+
+  await page.getByRole("button", { name: "Ver texto" }).click();
+  const texto = await tabText(page).innerText();
+  expect(texto.split("\n").filter((l) => l.includes("|"))).toHaveLength(4);
 });
