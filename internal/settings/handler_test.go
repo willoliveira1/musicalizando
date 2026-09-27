@@ -325,3 +325,56 @@ func TestSiteDarkTheme(t *testing.T) {
 		t.Errorf("valor inválido no banco = %s", got)
 	}
 }
+
+// Menu lateral configurável (Etapa 21).
+func TestSidebarSettings(t *testing.T) {
+	env := newTestEnv(t)
+
+	padrao := env.do(t, http.MethodGet, "/api/settings/sidebar", nil).Body.String()
+	if padrao != "{\"items\":[{\"id\":\"repertoire\",\"hidden\":false},{\"id\":\"chords\",\"hidden\":false},{\"id\":\"tabs\",\"hidden\":false}]}\n" {
+		t.Fatalf("padrão = %s", padrao)
+	}
+
+	// Ordem trocada e uma tela escondida.
+	escolha := SidebarSettings{Items: []SidebarItem{
+		{ID: "chords"},
+		{ID: "tabs", Hidden: true},
+		{ID: "repertoire"},
+	}}
+	if rec := env.do(t, http.MethodPut, "/api/settings/sidebar", escolha); rec.Code != http.StatusOK {
+		t.Fatalf("PUT: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	salvo := decode[SidebarSettings](t, env.do(t, http.MethodGet, "/api/settings/sidebar", nil))
+	if len(salvo.Items) != 3 || salvo.Items[0].ID != "chords" || !salvo.Items[1].Hidden || salvo.Items[2].ID != "repertoire" {
+		t.Errorf("salvo = %+v", salvo.Items)
+	}
+
+	// Tela desconhecida e tela repetida.
+	for _, caso := range []SidebarSettings{
+		{Items: []SidebarItem{{ID: "metronomo"}}},
+		{Items: []SidebarItem{{ID: "chords"}, {ID: "chords"}}},
+	} {
+		rec := env.do(t, http.MethodPut, "/api/settings/sidebar", caso)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%+v: status %d, want 422", caso.Items, rec.Code)
+		}
+	}
+
+	// Tela que faltou entra no fim: uma tela nova no futuro não some para
+	// quem já tem preferência salva.
+	if rec := env.do(t, http.MethodPut, "/api/settings/sidebar", SidebarSettings{Items: []SidebarItem{{ID: "tabs"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("PUT parcial: status %d", rec.Code)
+	}
+	completo := decode[SidebarSettings](t, env.do(t, http.MethodGet, "/api/settings/sidebar", nil))
+	if len(completo.Items) != 3 || completo.Items[0].ID != "tabs" {
+		t.Errorf("completo = %+v", completo.Items)
+	}
+
+	// Valor estragado no banco volta ao padrão.
+	if err := env.store.Set(context.Background(), "ui.sidebar", "nada disso"); err != nil {
+		t.Fatal(err)
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/sidebar", nil).Body.String(); got != padrao {
+		t.Errorf("valor estragado = %s", got)
+	}
+}

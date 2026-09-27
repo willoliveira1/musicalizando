@@ -16,6 +16,7 @@ import { QueryState } from "../../components/QueryState";
 import { notifyError, notifySuccess } from "../../components/notify";
 import { formatDateTime, formatKB } from "../../lib/format";
 import { AboutCard } from "./AboutCard";
+import { SidebarCard } from "./SidebarCard";
 import { SiteSettingsCard } from "./SiteSettingsCard";
 import { TabLimitsCard } from "./TabLimitsCard";
 
@@ -23,6 +24,7 @@ export function SettingsPage() {
   return (
     <Page title="Configurações" scrollLabel="Configurações">
       <Stack>
+        <SidebarCard />
         <SiteSettingsCard />
         <TabLimitsCard />
         <BackupCard />

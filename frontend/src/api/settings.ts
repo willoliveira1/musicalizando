@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Spelling } from "../lib/chords/spelling";
 import type { CifraClubVersion } from "../lib/sites/cookiePatch";
+import type { SidebarItem } from "../lib/sidebar/order";
 import type { DarkTheme } from "../lib/sites/darkTheme";
 import { api } from "./client";
 
@@ -39,6 +40,24 @@ export function useUpdateChordSpelling() {
   return useMutation({
     mutationFn: (spelling: Spelling) => api.put<ChordSpellingSetting>("/settings/chords", { spelling }),
     onSuccess: (data) => queryClient.setQueryData(["settings", "chords"], data),
+  });
+}
+
+export type SidebarSettings = { items: SidebarItem[] };
+
+export function useSidebarSettings() {
+  return useQuery({
+    queryKey: ["settings", "sidebar"],
+    queryFn: () => api.get<SidebarSettings>("/settings/sidebar"),
+    staleTime: Infinity,
+  });
+}
+
+export function useUpdateSidebarSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (items: SidebarItem[]) => api.put<SidebarSettings>("/settings/sidebar", { items }),
+    onSuccess: (data) => queryClient.setQueryData(["settings", "sidebar"], data),
   });
 }
 

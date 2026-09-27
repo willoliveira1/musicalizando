@@ -22,6 +22,17 @@ type SiteSettings struct {
 	DarkTheme string `json:"darkTheme"`
 }
 
+// SidebarSettings é o menu lateral do jeito que o usuário deixou: a ordem das
+// telas e quais estão escondidas.
+type SidebarSettings struct {
+	Items []SidebarItem `json:"items"`
+}
+
+type SidebarItem struct {
+	ID     string `json:"id"`
+	Hidden bool   `json:"hidden"`
+}
+
 // UIState é o estado da área de trabalho que sobrevive ao reiniciar o app.
 type UIState struct {
 	SidebarCollapsed bool      `json:"sidebarCollapsed"`

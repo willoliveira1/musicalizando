@@ -17,6 +17,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/settings/sites", h.putSites)
 	mux.HandleFunc("GET /api/settings/chords", h.getChordSpelling)
 	mux.HandleFunc("PUT /api/settings/chords", h.putChordSpelling)
+	mux.HandleFunc("GET /api/settings/sidebar", h.getSidebar)
+	mux.HandleFunc("PUT /api/settings/sidebar", h.putSidebar)
 	mux.HandleFunc("GET /api/ui-state", h.getUIState)
 	mux.HandleFunc("PUT /api/ui-state", h.putUIState)
 }
@@ -88,6 +90,29 @@ func (h *Handler) putChordSpelling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, spelling)
+}
+
+func (h *Handler) getSidebar(w http.ResponseWriter, r *http.Request) {
+	sidebar, err := h.svc.Sidebar(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, sidebar)
+}
+
+func (h *Handler) putSidebar(w http.ResponseWriter, r *http.Request) {
+	var in SidebarSettings
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	sidebar, err := h.svc.SetSidebar(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, sidebar)
 }
 
 func (h *Handler) getUIState(w http.ResponseWriter, r *http.Request) {

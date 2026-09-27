@@ -1,27 +1,28 @@
 import { ActionIcon, AppShell, Box, Group, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
-  IconFileMusic,
-  IconGuitarPick,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconMusic,
   IconPlugConnectedX,
-  IconSettings,
 } from "@tabler/icons-react";
-import type { MouseEvent } from "react";
+import { useState, type DragEvent, type MouseEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useHealth } from "../api/health";
+import { useSidebarSettings, useUpdateSidebarSettings } from "../api/settings";
+import { defaultSidebarItems, moveItem, visibleItems } from "../lib/sidebar/order";
+import { navScreens, settingsScreen } from "./navScreens";
 import { RepertoireDrawer } from "../features/workspace/RepertoireDrawer";
 import { SiteFrames } from "../features/workspace/SiteFrames";
 import { TabBar } from "../features/workspace/TabBar";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
 
-const navItems = [
-  { label: "Repertório", path: "/", icon: IconMusic },
-  { label: "Acordes", path: "/acordes", icon: IconGuitarPick },
-  { label: "Tablaturas", path: "/tabs", icon: IconFileMusic },
-  { label: "Configurações", path: "/configuracoes", icon: IconSettings },
-];
+// As telas que aparecem no menu, na ordem escolhida pelo usuário, com
+// "Configurações" fixo no fim (Etapa 21).
+function useNavScreens() {
+  const sidebar = useSidebarSettings();
+  const items = sidebar.data?.items ?? defaultSidebarItems;
+  const telas = visibleItems(items).map((item) => ({ id: item.id, ...navScreens[item.id] }));
+  return { items, telas };
+}
 
 export function AppLayout() {
   const { sidebarCollapsed, tabs } = useWorkspace();
@@ -80,6 +81,21 @@ function ExpandedNav() {
   const navItem = useNavItem();
   const health = useHealth();
   const { toggleSidebar } = useWorkspace();
+  const { items, telas } = useNavScreens();
+  const salvar = useUpdateSidebarSettings();
+  // Índices dentro da lista visível: quem está sendo arrastado e onde cairia.
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [alvo, setAlvo] = useState<number | null>(null);
+
+  // A lista salva inclui as escondidas; a arrastada, não. A troca acontece nas
+  // posições reais da lista salva.
+  const soltar = (destino: number) => {
+    if (arrastando === null || arrastando === destino) return;
+    const posicao = (visivel: number) => items.findIndex((item) => item.id === telas[visivel].id);
+    salvar.mutate(moveItem(items, posicao(arrastando), posicao(destino)));
+    setArrastando(null);
+    setAlvo(null);
+  };
 
   return (
     <>
@@ -93,17 +109,62 @@ function ExpandedNav() {
       </Group>
 
       <Stack gap={4} style={{ flex: 1 }}>
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            component={Link}
-            to={item.path}
-            label={item.label}
-            leftSection={<item.icon size={18} />}
-            active={navItem(item.path).active}
-            onClick={navItem(item.path).onClick}
-          />
+        {telas.map((tela, index) => (
+          <Box
+            key={tela.id}
+            data-sidebar-item={tela.id}
+            draggable
+            onDragStart={(event: DragEvent) => {
+              // Sem isto o Firefox/WebView2 não inicia o arrasto.
+              event.dataTransfer.setData("text/plain", tela.id);
+              event.dataTransfer.effectAllowed = "move";
+              setArrastando(index);
+            }}
+            onDragOver={(event: DragEvent) => {
+              event.preventDefault();
+              setAlvo(index);
+            }}
+            onDrop={(event: DragEvent) => {
+              event.preventDefault();
+              soltar(index);
+            }}
+            onDragEnd={() => {
+              setArrastando(null);
+              setAlvo(null);
+            }}
+            style={{
+              opacity: arrastando === index ? 0.4 : 1,
+              cursor: arrastando === null ? undefined : "grabbing",
+              // Onde o item vai cair.
+              borderTop:
+                alvo === index && arrastando !== null && arrastando > index
+                  ? "2px solid var(--mantine-primary-color-filled)"
+                  : "2px solid transparent",
+              borderBottom:
+                alvo === index && arrastando !== null && arrastando < index
+                  ? "2px solid var(--mantine-primary-color-filled)"
+                  : "2px solid transparent",
+            }}
+          >
+            <NavLink
+              component={Link}
+              to={tela.path}
+              draggable={false}
+              label={tela.label}
+              leftSection={<tela.icon size={18} />}
+              active={navItem(tela.path).active}
+              onClick={navItem(tela.path).onClick}
+            />
+          </Box>
         ))}
+
+        <NavLink
+          component={Link}
+          to={settingsScreen.path}
+          label={settingsScreen.label}
+          leftSection={<settingsScreen.icon size={18} />}
+          active={navItem(settingsScreen.path).active}
+        />
       </Stack>
 
       {health.isError ? (
@@ -121,10 +182,13 @@ function ExpandedNav() {
   );
 }
 
+// Recolhido só mostra ícones: a ordem e as escondidas valem igual, mas não se
+// arrasta aqui — o alvo é pequeno demais para valer a pena.
 function CollapsedNav() {
   const navItem = useNavItem();
   const health = useHealth();
   const { toggleSidebar } = useWorkspace();
+  const { telas } = useNavScreens();
 
   return (
     <Stack align="center" gap={6} py={14} style={{ flex: 1 }}>
@@ -132,7 +196,7 @@ function CollapsedNav() {
         <IconLayoutSidebarLeftExpand size={20} />
       </ActionIcon>
 
-      {navItems.map((item) => {
+      {[...telas, settingsScreen].map((item) => {
         const { active, onClick } = navItem(item.path);
         return (
           <Tooltip key={item.path} label={item.label} position="right">

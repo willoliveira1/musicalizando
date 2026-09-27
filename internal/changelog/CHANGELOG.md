@@ -7,6 +7,12 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.6.0 — 2026-09-26
+
+- O menu lateral virou seu: arraste Repertório, Acordes e Tablaturas para cima ou para baixo para trocar a ordem.
+- Em Configurações, o cartão "Menu lateral" desliga as telas que você não usa. Elas somem do menu, mas continuam funcionando por link ou atalho.
+- "Configurações" fica sempre no fim do menu, para não haver como ficar sem saída.
+
 ## 1.5.0 — 2026-09-26
 
 - A tela Sobre passou a mostrar o que mudou em cada versão do app.
