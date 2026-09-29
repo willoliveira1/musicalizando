@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Spelling } from "../lib/chords/spelling";
 import type { CifraClubVersion } from "../lib/sites/cookiePatch";
 import type { SidebarItem } from "../lib/sidebar/order";
+import type { SiteZoomMap } from "../lib/sites/zoom";
 import type { DarkTheme } from "../lib/sites/darkTheme";
 import { api } from "./client";
 
@@ -40,6 +41,24 @@ export function useUpdateChordSpelling() {
   return useMutation({
     mutationFn: (spelling: Spelling) => api.put<ChordSpellingSetting>("/settings/chords", { spelling }),
     onSuccess: (data) => queryClient.setQueryData(["settings", "chords"], data),
+  });
+}
+
+export type SiteZoomSettings = { items: SiteZoomMap };
+
+export function useSiteZoom() {
+  return useQuery({
+    queryKey: ["settings", "site-zoom"],
+    queryFn: () => api.get<SiteZoomSettings>("/settings/site-zoom"),
+    staleTime: Infinity,
+  });
+}
+
+export function useUpdateSiteZoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (items: SiteZoomMap) => api.put<SiteZoomSettings>("/settings/site-zoom", { items }),
+    onSuccess: (data) => queryClient.setQueryData(["settings", "site-zoom"], data),
   });
 }
 

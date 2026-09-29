@@ -7,6 +7,14 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.8.0 — 2026-09-29
+
+- Zoom nas páginas abertas: botões − e + na barra de abas e os atalhos Ctrl+= , Ctrl+− e Ctrl+0.
+- Cada site guarda o seu zoom: a cifra pode ficar em 130% enquanto o vídeo segue em 100%.
+- O zoom vale também nos sites que abrem em janela colada, como o Ultimate Guitar.
+- A ordenação escolhida no Repertório passa a ser lembrada ao sair e voltar para a tela.
+- A gaveta do Repertório usa a mesma ordenação da lista completa.
+
 ## 1.7.1 — 2026-09-27
 
 - Na pauta, o cursor passou a ficar onde a próxima nota vai cair, e não no traço logo depois da última nota.

@@ -3,13 +3,7 @@ import { ActionIcon, Button, Group, Modal, SegmentedControl, Stack, Table, Text,
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconChevronDown, IconChevronUp, IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useDeleteSong, useSongs, useSongStatuses, type Song, type SongFilters, type SongStatus } from "../../api/songs";
-import {
-  ariaSort,
-  defaultSongSort,
-  nextSongSort,
-  type SongSort,
-  type SongSortColumn,
-} from "../../lib/songs/sorting";
+import { ariaSort, nextSongSort, type SongSort, type SongSortColumn } from "../../lib/songs/sorting";
 import { EmptyState } from "../../components/EmptyState";
 import { Page } from "../../components/Page";
 import { QueryState } from "../../components/QueryState";
@@ -19,6 +13,7 @@ import { SongFormModal } from "./SongFormModal";
 import { SongLinkButton } from "./SongLinkButton";
 import { onSongRowClick } from "./rowClick";
 import { fallbackStatusOrder } from "./labels";
+import { useSongSort } from "./useSongSort";
 import { SongGenreMenu } from "./SongGenreMenu";
 import { SongStatusMenu } from "./SongStatusMenu";
 
@@ -42,7 +37,8 @@ export function SongsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [status, setStatus] = useState<SongStatus | "">("");
-  const [sort, setSort] = useState<SongSort>(defaultSongSort);
+  // A ordenação sobrevive a sair da tela e vale também na gaveta (Etapa 24).
+  const [sort, setSort] = useSongSort();
   const statuses = useSongStatuses().data?.items ?? fallbackStatusOrder;
   const statusFilterOptions = [
     { label: "Todas", value: "" },
@@ -90,7 +86,7 @@ export function SongsPage() {
               songs={data.items}
               hasFilters={debouncedSearch !== "" || status !== ""}
               sort={sort}
-              onSort={(column) => setSort((current) => nextSongSort(current, column))}
+              onSort={(column) => setSort(nextSongSort(sort, column))}
               onCreateFirst={() => setFormTarget("new")}
               onEdit={(song) => setFormTarget(song)}
               onDelete={(song) => setDeleteTarget(song)}

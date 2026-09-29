@@ -1,7 +1,9 @@
 import { Box, Center, Loader, Stack, Text } from "@mantine/core";
 import { useEffect, useRef } from "react";
 import { useEmbeddableMany } from "../../api/linkInfo";
+import { useSiteZoom } from "../../api/settings";
 import type { OpenTab } from "../../api/uiState";
+import { zoomFor } from "../../lib/sites/zoom";
 import { siteTarget } from "../../lib/tabs/sites";
 import { desiredSiteWindows } from "../../lib/tabs/siteWindows";
 import { log } from "../../log";
@@ -18,6 +20,7 @@ const iframeAllow = "autoplay; encrypted-media; picture-in-picture; fullscreen; 
 // nativa colada nesta área, cuidada pelo Go (Etapa 14).
 export function SiteFrames() {
   const { tabs, activeUrl, loaded, reloadKeys, onSiteView, drawerOpen } = useWorkspace();
+  const zoomMap = useSiteZoom().data?.items ?? {};
   const area = useRef<HTMLDivElement>(null);
   const modalOpen = useModalOpen();
 
@@ -52,7 +55,11 @@ export function SiteFrames() {
   const activeIsWindow = active !== undefined && isWindowMode(active);
 
   return (
-    <Box ref={area} style={{ position: "absolute", inset: 0, display: onSiteView ? "block" : "none" }}>
+    <Box
+      ref={area}
+      data-site-area
+      style={{ position: "absolute", inset: 0, display: onSiteView ? "block" : "none" }}
+    >
       {tabs
         .filter((tab) => loaded.includes(tab.url) && !isWindowMode(tab))
         .map((tab) => (
@@ -65,7 +72,7 @@ export function SiteFrames() {
                 <Loader />
               </Center>
             ) : (
-              <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} />
+              <SiteFrame tab={tab} reloadKey={reloadKeys[tab.url] ?? 0} zoom={zoomFor(zoomMap, tab.url)} />
             )}
           </Box>
         ))}
@@ -86,7 +93,7 @@ export function SiteFrames() {
   );
 }
 
-function SiteFrame({ tab, reloadKey }: { tab: OpenTab; reloadKey: number }) {
+function SiteFrame({ tab, reloadKey, zoom }: { tab: OpenTab; reloadKey: number; zoom: number }) {
   const target = siteTarget(tab.url, tab.provider);
 
   return (
@@ -96,7 +103,16 @@ function SiteFrame({ tab, reloadKey }: { tab: OpenTab; reloadKey: number }) {
       title={tab.title}
       allow={iframeAllow}
       allowFullScreen
-      style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+      // O zoom vai no próprio iframe: a página do site reflui, como no
+      // navegador (Etapa 24). Com zoom, a área em pixels do site encolhe, daí
+      // a largura e a altura em porcentagem do inverso.
+      style={{
+        width: `${100 / zoom}%`,
+        height: `${100 / zoom}%`,
+        border: 0,
+        display: "block",
+        zoom,
+      }}
     />
   );
 }

@@ -378,3 +378,43 @@ func TestSidebarSettings(t *testing.T) {
 		t.Errorf("valor estragado = %s", got)
 	}
 }
+
+// Zoom por site (Etapa 24).
+func TestSiteZoom(t *testing.T) {
+	env := newTestEnv(t)
+
+	if got := env.do(t, http.MethodGet, "/api/settings/site-zoom", nil).Body.String(); got != "{\"items\":{}}\n" {
+		t.Fatalf("padrão = %s", got)
+	}
+
+	escolha := SiteZoom{Items: map[string]float64{
+		"www.cifraclub.com.br": 1.3,
+		"www.youtube.com":      1,
+	}}
+	if rec := env.do(t, http.MethodPut, "/api/settings/site-zoom", escolha); rec.Code != http.StatusOK {
+		t.Fatalf("PUT: status %d, corpo %s", rec.Code, rec.Body.String())
+	}
+	salvo := decode[SiteZoom](t, env.do(t, http.MethodGet, "/api/settings/site-zoom", nil))
+	if salvo.Items["www.cifraclub.com.br"] != 1.3 || salvo.Items["www.youtube.com"] != 1 {
+		t.Errorf("salvo = %+v", salvo.Items)
+	}
+
+	// Zoom fora da faixa e domínio vazio.
+	for _, caso := range []SiteZoom{
+		{Items: map[string]float64{"www.cifraclub.com.br": 9}},
+		{Items: map[string]float64{"www.cifraclub.com.br": 0.1}},
+		{Items: map[string]float64{"": 1.2}},
+	} {
+		if rec := env.do(t, http.MethodPut, "/api/settings/site-zoom", caso); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%+v: status %d, want 422", caso.Items, rec.Code)
+		}
+	}
+
+	// Valor estragado no banco volta ao padrão.
+	if err := env.store.Set(context.Background(), "sites.zoom", "nada disso"); err != nil {
+		t.Fatal(err)
+	}
+	if got := env.do(t, http.MethodGet, "/api/settings/site-zoom", nil).Body.String(); got != "{\"items\":{}}\n" {
+		t.Errorf("valor estragado = %s", got)
+	}
+}

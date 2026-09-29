@@ -12,6 +12,31 @@ export function nextSongSort(current: SongSort, column: SongSortColumn): SongSor
   return { column, dir: current.dir === "asc" ? "desc" : "asc" };
 }
 
+// A ordenação é guardada no navegador como texto ("artist:asc"), para caber
+// numa escolha simples (Etapa 24). Valor estranho volta ao padrão.
+export const SONG_SORT_VALUES = [
+  "title:asc",
+  "title:desc",
+  "artist:asc",
+  "artist:desc",
+  "status:asc",
+  "status:desc",
+  "genre:asc",
+  "genre:desc",
+] as const;
+
+export type SongSortValue = (typeof SONG_SORT_VALUES)[number];
+
+export function encodeSort(sort: SongSort): SongSortValue {
+  return `${sort.column}:${sort.dir}` as SongSortValue;
+}
+
+export function decodeSort(value: string): SongSort {
+  const [column, dir] = value.split(":");
+  if (!SONG_SORT_VALUES.includes(value as SongSortValue)) return defaultSongSort;
+  return { column: column as SongSortColumn, dir: dir as SortDir };
+}
+
 // aria-sort do <th>: é assim que o leitor de tela (e o teste) enxerga a
 // ordenação.
 export function ariaSort(current: SongSort, column: SongSortColumn): "ascending" | "descending" | "none" {

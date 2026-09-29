@@ -2,14 +2,17 @@ import { Center, Loader } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useSiteSettings, useTabLimits } from "../../api/settings";
+import { useSiteSettings, useSiteZoom, useTabLimits, useUpdateSiteZoom } from "../../api/settings";
 import type { Song, SongLink } from "../../api/songs";
 import { emptyUiState, fetchUiState, type OpenTab, type UiState } from "../../api/uiState";
 import { log } from "../../log";
 import { useDrawer } from "./useDrawer";
 import { useSaveState } from "./useSaveState";
 import { useShortcuts } from "./useShortcuts";
+import { notifyError } from "../../components/notify";
 import { useSiteChannel } from "./useSiteChannel";
+import { nextZoom, withZoom, zoomFor } from "../../lib/sites/zoom";
+import type { ZoomKey } from "../../lib/tabs/shortcuts";
 import { siteTarget } from "../../lib/tabs/sites";
 import {
   activateTab,
@@ -49,6 +52,9 @@ type WorkspaceContextValue = {
   toggleDrawer: () => void;
   closeDrawer: () => void;
   openFullList: () => void;
+  // Zoom do site da aba ativa (Etapa 24).
+  zoom: number;
+  applyZoom: (key: ZoomKey) => void;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -89,6 +95,7 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
   const [loaded, setLoaded] = useState<string[]>(initial.activeUrl ? [initial.activeUrl] : []);
   const [reloadKeys, setReloadKeys] = useState<Record<string, number>>({});
   const siteSettings = useSiteSettings();
+  const siteZoom = useSiteZoom();
 
   const { drawerOpen, toggleDrawer, closeDrawer, openFullList } = useDrawer({
     onSiteView,
@@ -217,10 +224,28 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     () => ({
       version: siteSettings.data?.cifraClubVersion ?? ("current" as const),
       theme: siteSettings.data?.darkTheme ?? ("off" as const),
+      zoom: siteZoom.data?.items ?? {},
     }),
-    [siteSettings.data?.cifraClubVersion, siteSettings.data?.darkTheme],
+    [siteSettings.data?.cifraClubVersion, siteSettings.data?.darkTheme, siteZoom.data?.items],
   );
   useSiteChannel(channelState, reloadSites);
+
+  // Zoom do site da aba ativa (Etapa 24).
+  const zoomMap = siteZoom.data?.items ?? {};
+  const salvarZoom = useUpdateSiteZoom();
+  const zoom = zoomFor(zoomMap, state.activeUrl);
+  const applyZoom = useCallback(
+    (key: ZoomKey) => {
+      const url = state.activeUrl;
+      if (url === "") return;
+      const atual = zoomFor(zoomMap, url);
+      const proximo = key === "zoomReset" ? 1 : nextZoom(atual, key === "zoomIn" ? "in" : "out");
+      if (proximo === atual) return;
+      log.info("site.zoom", { url, zoom: proximo });
+      salvarZoom.mutate(withZoom(zoomMap, url, proximo), { onError: notifyError });
+    },
+    [state.activeUrl, zoomMap, salvarZoom],
+  );
 
   useShortcuts({
     drawerOpen,
@@ -229,6 +254,7 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
     closeDrawer,
     closeTab: close,
     reloadTab: reload,
+    onZoom: applyZoom,
   });
 
   return (
@@ -249,6 +275,8 @@ function WorkspaceState({ initial, children }: { initial: UiState; children: Rea
         toggleDrawer,
         closeDrawer,
         openFullList,
+        zoom,
+        applyZoom,
       }}
     >
       {children}

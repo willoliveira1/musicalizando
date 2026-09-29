@@ -17,6 +17,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/settings/sites", h.putSites)
 	mux.HandleFunc("GET /api/settings/chords", h.getChordSpelling)
 	mux.HandleFunc("PUT /api/settings/chords", h.putChordSpelling)
+	mux.HandleFunc("GET /api/settings/site-zoom", h.getSiteZoom)
+	mux.HandleFunc("PUT /api/settings/site-zoom", h.putSiteZoom)
 	mux.HandleFunc("GET /api/settings/sidebar", h.getSidebar)
 	mux.HandleFunc("PUT /api/settings/sidebar", h.putSidebar)
 	mux.HandleFunc("GET /api/ui-state", h.getUIState)
@@ -90,6 +92,29 @@ func (h *Handler) putChordSpelling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, http.StatusOK, spelling)
+}
+
+func (h *Handler) getSiteZoom(w http.ResponseWriter, r *http.Request) {
+	zoom, err := h.svc.SiteZoom(r.Context())
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, zoom)
+}
+
+func (h *Handler) putSiteZoom(w http.ResponseWriter, r *http.Request) {
+	var in SiteZoom
+	if err := api.DecodeJSON(r, &in); err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	zoom, err := h.svc.SetSiteZoom(r.Context(), in)
+	if err != nil {
+		api.WriteError(w, r, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, zoom)
 }
 
 func (h *Handler) getSidebar(w http.ResponseWriter, r *http.Request) {

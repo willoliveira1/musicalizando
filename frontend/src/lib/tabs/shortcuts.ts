@@ -37,3 +37,27 @@ export function shortcutAction(ctx: ShortcutContext): ShortcutAction {
   if (ctx.windowFullscreen) return "none";
   return onSite ? "closeTab" : "none";
 }
+
+// --- Zoom nos sites (Etapa 24) ---
+
+export type ZoomKey = "zoomIn" | "zoomOut" | "zoomReset";
+
+export type ZoomShortcutContext = {
+  key: ZoomKey;
+  source: "native" | "page";
+  focusInSite: boolean;
+  modalOpen: boolean;
+  onSiteView: boolean;
+  hasActiveTab: boolean;
+};
+
+// O zoom vale para o site da aba aberta; fora dela a tecla não faz nada. A
+// mesma proteção do Esc vale aqui: com o foco na página do app a tecla chega
+// pelos dois caminhos, e só um deles pode agir.
+export function zoomShortcutAction(ctx: ZoomShortcutContext): ZoomKey | "none" {
+  if (ctx.source === "native" && !ctx.focusInSite) return "none";
+  if (ctx.source === "page" && ctx.focusInSite) return "none";
+  if (ctx.modalOpen) return "none";
+  if (!ctx.onSiteView || !ctx.hasActiveTab) return "none";
+  return ctx.key;
+}

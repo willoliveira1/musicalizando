@@ -142,6 +142,12 @@ func main() {
 		KeyBindings: map[string]func(application.Window){
 			"Escape": func(w application.Window) { sendShortcut(w, "escape", fullscreen) },
 			"F5":     func(w application.Window) { sendShortcut(w, "reload", fullscreen) },
+			// Zoom dos sites (Etapa 24). O "+" aparece como "=" ou como
+			// "plus" dependendo do teclado, então os dois são registrados.
+			"ctrl+=":    func(w application.Window) { sendShortcut(w, "zoomIn", fullscreen) },
+			"ctrl+plus": func(w application.Window) { sendShortcut(w, "zoomIn", fullscreen) },
+			"ctrl+-":    func(w application.Window) { sendShortcut(w, "zoomOut", fullscreen) },
+			"ctrl+0":    func(w application.Window) { sendShortcut(w, "zoomReset", fullscreen) },
 		},
 	})
 	desk.sites = newSiteWindows(app, mainWindow)

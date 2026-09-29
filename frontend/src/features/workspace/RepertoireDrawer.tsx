@@ -2,12 +2,12 @@ import { ActionIcon, Box, Button, Group, Paper, ScrollArea, Stack, Text, TextInp
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconList, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
-import { defaultSongSort } from "../../lib/songs/sorting";
 import { useSongs, type Song } from "../../api/songs";
 import { EmptyState } from "../../components/EmptyState";
 import { QueryState } from "../../components/QueryState";
 import { onSongRowClick } from "../songs/rowClick";
 import { SongFormModal } from "../songs/SongFormModal";
+import { useSongSort } from "../songs/useSongSort";
 import { SongLinkButton } from "../songs/SongLinkButton";
 import { statusLabels } from "../songs/labels";
 import { useWorkspace } from "./WorkspaceProvider";
@@ -52,7 +52,9 @@ function DrawerContent() {
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [creating, setCreating] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const songsQuery = useSongs({ q: debouncedSearch, status: "", sort: defaultSongSort });
+  // A gaveta segue a ordenação escolhida na lista completa (Etapa 24).
+  const [sort] = useSongSort();
+  const songsQuery = useSongs({ q: debouncedSearch, status: "", sort });
 
   useEffect(() => {
     searchRef.current?.focus();

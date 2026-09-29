@@ -1,8 +1,9 @@
-import { ActionIcon, Box, Group, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, Group, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
-import { IconExternalLink, IconRefresh, IconX } from "@tabler/icons-react";
+import { IconExternalLink, IconMinus, IconPlus, IconRefresh, IconX } from "@tabler/icons-react";
 import type { KeyboardEvent } from "react";
 import type { OpenTab } from "../../api/uiState";
+import { zoomLabel } from "../../lib/sites/zoom";
 import { providerLabels } from "../songs/labels";
 import { openUrl } from "../../api/desktop";
 import { notifyError } from "../../components/notify";
@@ -12,7 +13,8 @@ import { useWorkspace } from "./WorkspaceProvider";
 const compactWidth = 90;
 
 export function TabBar() {
-  const { tabs, activeUrl, onSiteView, activate, close, reload } = useWorkspace();
+  const { tabs, activeUrl, onSiteView, activate, close, reload, zoom, applyZoom } = useWorkspace();
+  const naAba = onSiteView && activeUrl !== "";
 
   return (
     <Group h="100%" gap={0} wrap="nowrap" bg="dark.8">
@@ -32,6 +34,43 @@ export function TabBar() {
           />
         ))}
       </Box>
+      {/* Zoom do site da aba (Etapa 24): clicar na porcentagem volta a 100%. */}
+      <Group gap={2} wrap="nowrap" ml={8}>
+        <Tooltip label="Diminuir o zoom (Ctrl+−)">
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label="Diminuir o zoom"
+            disabled={!naAba}
+            onClick={() => applyZoom("zoomOut")}
+          >
+            <IconMinus size={16} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Voltar ao tamanho normal (Ctrl+0)">
+          <UnstyledButton
+            aria-label={`Zoom do site: ${zoomLabel(zoom)}`}
+            disabled={!naAba}
+            onClick={() => applyZoom("zoomReset")}
+          >
+            <Text size="xs" c={naAba ? undefined : "dimmed"} w={40} ta="center">
+              {zoomLabel(zoom)}
+            </Text>
+          </UnstyledButton>
+        </Tooltip>
+        <Tooltip label="Aumentar o zoom (Ctrl+=)">
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label="Aumentar o zoom"
+            disabled={!naAba}
+            onClick={() => applyZoom("zoomIn")}
+          >
+            <IconPlus size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+
       <Tooltip label="Abrir no navegador">
         <ActionIcon
           variant="subtle"

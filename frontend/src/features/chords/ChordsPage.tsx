@@ -38,7 +38,7 @@ import { QueryState } from "../../components/QueryState";
 import { ChordShapeCard, type ViewMode } from "./ChordShapeCard";
 import { ShapeEditorModal } from "./ShapeEditorModal";
 import { CHORD_INSTRUMENTS, chordTuning, type ChordInstrument } from "../../lib/chords/instruments";
-import { useStoredChoice } from "./useStoredChoice";
+import { useStoredChoice } from "../../components/useStoredChoice";
 import { usePlayChord } from "./usePlayChord";
 import type { PlayMode } from "../../lib/audio/chordEvents";
 
