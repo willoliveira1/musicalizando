@@ -7,6 +7,15 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.7.1 — 2026-09-27
+
+- Na pauta, o cursor passou a ficar onde a próxima nota vai cair, e não no traço logo depois da última nota.
+- O azul do cursor ficou bem mais visível no fundo escuro.
+- Clicar em qualquer ponto de uma coluna da pauta leva o cursor até ela, e não só em cima do número.
+- Clicar no vazio da pauta leva o cursor ao fim dela. As duas coisas valem também ao clicar numa pauta diferente.
+- No Repertório, os links viram ícones na lista completa: o nome da música deixou de quebrar em duas linhas.
+- Ukulele: as três formas de Bmadd9 estavam erradas (eram as de Amadd9 copiadas sem transpor) e foram corrigidas. As outras 1.041 formas passaram na conferência.
+
 ## 1.7.0 — 2026-09-27
 
 - Tablaturas de baixo e de ukulele, com 4 cordas e as afinações de cada um.

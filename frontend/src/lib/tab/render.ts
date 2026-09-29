@@ -4,7 +4,6 @@ export type Segment = { kind: "sep" | "cell" | "end" | "pad"; text: string; colu
 export type LineLayout = { stringIndex: number; label: string; segments: Segment[] };
 export type StaveLayout = { lines: LineLayout[] }; // de cima para baixo: stringIndex 5 → 0
 
-const END = "--";
 const SEPARATOR = "--";
 
 // Rótulo da corda: a nota da afinação sem a oitava ("Eb2" → "Eb").
@@ -15,12 +14,18 @@ export function stringLabel(note: string): string {
 const columnWidth = (stave: Stave, index: number) =>
   Math.max(1, ...stave.columns[index].map((token) => token.length));
 
+const connects = (col: string[] | undefined) => col?.some((token) => CONNECTING.includes(token)) ?? false;
+
 // Separador antes da coluna: some quando a técnica liga as notas.
 function separatorBefore(stave: Stave, index: number): string {
-  const connects = (col: string[] | undefined) => col?.some((token) => CONNECTING.includes(token)) ?? false;
   if (connects(stave.columns[index]) || connects(stave.columns[index - 1])) return "";
   if (stave.columns[index].includes("v")) return "";
   return SEPARATOR;
+}
+
+// Separador antes do fim da pauta — o espaço que a próxima nota teria.
+function separatorAtEnd(stave: Stave): string {
+  return connects(stave.columns[stave.columns.length - 1]) ? "" : SEPARATOR;
 }
 
 export function layoutStave(stave: Stave, tuning: string[], staveWidth: number): StaveLayout {
@@ -45,12 +50,17 @@ export function layoutStave(stave: Stave, tuning: string[], staveWidth: number):
       length += text.length;
     });
 
-    // Dois segmentos de um caractere: com o cursor no fim, só o primeiro fica
-    // destacado (antes o destaque cobria os dois e virava um bloco largo).
-    END.split("").forEach((char, index) => {
-      segments.push({ kind: "end", text: char, first: index === 0 });
-    });
-    length += END.length;
+    // Depois da última nota vem o separador e, só então, o lugar onde a
+    // próxima nota cai: é nele que o cursor fica (Etapa 23). Antes o cursor
+    // parava no traço logo após a nota, dois caracteres antes de onde a nota
+    // realmente apareceria ao digitar.
+    const fim = separatorAtEnd(stave);
+    if (fim !== "") {
+      segments.push({ kind: "sep", text: fim });
+      length += fim.length;
+    }
+    segments.push({ kind: "end", text: "-", first: true });
+    length += 1;
 
     if (length < staveWidth) {
       segments.push({ kind: "pad", text: "-".repeat(staveWidth - length) });
@@ -87,8 +97,7 @@ export function renderTabText(
 // Quantos caracteres a linha ocupa (sem o rótulo e o "|"), antes do
 // preenchimento. Usado para saber quando começar um stave novo.
 export function staveContentWidth(stave: Stave): number {
-  return stave.columns.reduce(
-    (total, _, i) => total + separatorBefore(stave, i).length + columnWidth(stave, i),
-    END.length,
-  );
+  // O fim da pauta ocupa o separador mais a casa da próxima nota (Etapa 23).
+  const fim = separatorAtEnd(stave).length + 1;
+  return stave.columns.reduce((total, _, i) => total + separatorBefore(stave, i).length + columnWidth(stave, i), fim);
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { Cursor, Selection } from "../../lib/tab/editor";
 import type { HistoryAction } from "../../lib/tab/history";
 import { TECHNIQUES, type TabDocument } from "../../lib/tab/model";
+import { cursorForSegment } from "../../lib/tab/click";
 import { layoutStave, type Segment } from "../../lib/tab/render";
 
 type TabEditorProps = {
@@ -17,7 +18,9 @@ type TabEditorProps = {
 };
 
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-const CURSOR_BG = "var(--mantine-color-blue-light)";
+// Azul cheio: o realce claro sumia no fundo escuro (Etapa 23).
+const CURSOR_BG = "var(--mantine-color-blue-6)";
+const CURSOR_FG = "var(--mantine-color-white)";
 const SELECTION_BG = "var(--mantine-color-blue-light-hover)";
 const PLAYING_BG = "var(--mantine-color-green-light)";
 
@@ -157,7 +160,10 @@ export function TabEditor({ doc, cursor, selection, playingStep, tuning, onActio
                   const current = isCursor(staveIndex, line.stringIndex, segment, stave.columns.length);
                   const selected = isSelected(staveIndex, segment);
                   const playing = isPlaying(staveIndex, segment);
-                  const clickable = segment.kind === "cell";
+                  // Qualquer pedaço da linha leva o cursor a algum lugar: a
+                  // casa e o separador, à coluna deles; o vazio, ao fim da
+                  // pauta (Etapa 23).
+                  const alvo = { stave: staveIndex, string: line.stringIndex, columns: stave.columns.length };
                   return (
                     <span
                       key={i}
@@ -165,21 +171,20 @@ export function TabEditor({ doc, cursor, selection, playingStep, tuning, onActio
                       data-cursor={current || undefined}
                       data-selected={selected || undefined}
                       data-playing={playing || undefined}
-                      data-column={clickable ? segment.column : undefined}
+                      data-kind={segment.kind}
+                      data-column={segment.column}
                       data-string={line.stringIndex}
-                      onClick={
-                        clickable
-                          ? (event) =>
-                              onAction({
-                                type: event.shiftKey ? "selectTo" : "setCursor",
-                                cursor: { stave: staveIndex, column: segment.column ?? 0, string: line.stringIndex },
-                              })
-                          : undefined
+                      onClick={(event) =>
+                        onAction({
+                          type: event.shiftKey ? "selectTo" : "setCursor",
+                          cursor: cursorForSegment(segment, alvo),
+                        })
                       }
                       style={{
                         background: playing ? PLAYING_BG : current ? CURSOR_BG : selected ? SELECTION_BG : undefined,
+                        color: current && !playing ? CURSOR_FG : undefined,
                         borderRadius: current || selected || playing ? 2 : undefined,
-                        cursor: clickable ? "pointer" : undefined,
+                        cursor: "pointer",
                       }}
                     >
                       {segment.text}

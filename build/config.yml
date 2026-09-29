@@ -11,7 +11,7 @@ info:
   description: "Repertório, acordes e tablaturas para estudo de guitarra" # The application description
   copyright: "(c) 2026, Will Oliveira" # Copyright text
   comments: "Aplicação pessoal de estudo de guitarra" # Comments
-  version: "1.7.0" # The application version
+  version: "1.7.1" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

@@ -195,3 +195,70 @@ test("trocar de violão para baixo avisa que notas serão perdidas", async ({ pa
   const texto = await tabText(page).innerText();
   expect(texto.split("\n").filter((l) => l.includes("|"))).toHaveLength(4);
 });
+
+// --- Cursor e cliques na pauta (Etapa 23) ---
+
+// O pedaço da linha que está destacado como cursor.
+const cursorInfo = (page: Page) =>
+  page.evaluate(() => {
+    const atual = document.querySelector("[data-cursor]");
+    const anterior = atual?.previousElementSibling;
+    return {
+      texto: atual?.textContent ?? null,
+      tipo: atual?.getAttribute("data-kind") ?? null,
+      coluna: atual?.getAttribute("data-column"),
+      corda: atual?.getAttribute("data-string"),
+      antes: anterior?.textContent ?? null,
+    };
+  });
+
+test("no fim da pauta, o cursor fica onde a próxima nota vai cair", async ({ page }) => {
+  await newTab(page);
+  // Digitar mantém o cursor na casa (dá para completar "12"); avançar leva ao fim.
+  await page.keyboard.press("5");
+  await page.keyboard.press("ArrowRight");
+
+  // Depois do 5 vêm os dois traços de separador e só então o cursor: é ali que
+  // a próxima nota aparece ao digitar.
+  expect(await cursorInfo(page)).toMatchObject({ texto: "-", tipo: "end", antes: "--" });
+});
+
+test("clicar nos traços antes da nota leva o cursor àquela coluna", async ({ page }) => {
+  await newTab(page);
+  for (const tecla of ["1", "ArrowRight", "2", "ArrowRight", "3"]) {
+    await page.keyboard.press(tecla);
+  }
+
+  // O separador da coluna 1 fica na mesma corda do cursor (6ª, índice 0).
+  await page.locator('[data-string="0"][data-kind="sep"][data-column="1"]').click();
+  expect(await cursorInfo(page)).toMatchObject({ tipo: "cell", coluna: "1", corda: "0" });
+});
+
+test("clicar no vazio da pauta leva o cursor ao fim dela", async ({ page }) => {
+  await newTab(page);
+  for (const tecla of ["1", "ArrowRight", "2"]) {
+    await page.keyboard.press(tecla);
+  }
+
+  // Volta para o começo e clica no preenchimento, lá na direita.
+  await page.locator('[data-string="0"][data-kind="cell"][data-column="0"]').click();
+  await page.locator('[data-string="0"][data-kind="pad"]').first().click();
+
+  expect(await cursorInfo(page)).toMatchObject({ tipo: "end", antes: "--" });
+});
+
+test("as mesmas regras valem ao clicar em outra pauta", async ({ page }) => {
+  await newTab(page);
+  await page.keyboard.press("7");
+  await page.getByRole("button", { name: "Pauta", exact: true }).click(); // + Pauta
+
+  // O cursor está na pauta 2; clicar no vazio da pauta 1 volta para ela.
+  const pauta1 = page.locator("[data-kind]").first();
+  await expect(pauta1).toBeVisible();
+  await page.locator('[data-string="0"][data-kind="pad"]').first().click();
+  expect(await cursorInfo(page)).toMatchObject({ tipo: "end" });
+
+  // E clicar na nota da pauta 1 leva o cursor até ela.
+  await page.locator('[data-string="0"][data-kind="cell"][data-column="0"]').first().click();
+  expect(await cursorInfo(page)).toMatchObject({ tipo: "cell", coluna: "0" });
+});

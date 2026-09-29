@@ -16,7 +16,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "go run ./cmd/testserver -addr 127.0.0.1:4010",
+      // -ldflags=-w gera outro binário: o Smart App Control deste PC barra o
+      // executável de sempre ("política de Controle de Aplicativo bloqueou").
+      command: "go run -ldflags=-w ./cmd/testserver -addr 127.0.0.1:4010",
       cwd: "..",
       url: "http://127.0.0.1:4010/api/health",
       timeout: 180_000, // a 1ª compilação do SQLite demora

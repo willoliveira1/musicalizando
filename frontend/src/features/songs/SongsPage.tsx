@@ -202,18 +202,19 @@ function SongsTable({
             style={{ cursor: "pointer" }}
             onClick={(event) => onSongRowClick(event, () => song.links[0] && openLink(song, song.links[0]))}
           >
-            <Table.Td>
+            <Table.Td style={{ whiteSpace: "nowrap" }}>
               <Text
                 component="button"
                 type="button"
                 fw={500}
+                title={song.title}
                 onClick={() => song.links[0] && openLink(song, song.links[0])}
                 style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
               >
                 {song.title}
               </Text>
             </Table.Td>
-            <Table.Td>{song.artist}</Table.Td>
+            <Table.Td style={{ whiteSpace: "nowrap" }}>{song.artist}</Table.Td>
             <Table.Td>
               <SongStatusMenu song={song} />
             </Table.Td>
@@ -221,9 +222,9 @@ function SongsTable({
               <SongGenreMenu song={song} />
             </Table.Td>
             <Table.Td>
-              <Group gap="xs">
+              <Group gap={6} wrap="nowrap">
                 {song.links.map((link) => (
-                  <SongLinkButton key={link.id} song={song} link={link} />
+                  <SongLinkButton key={link.id} song={song} link={link} compact />
                 ))}
               </Group>
             </Table.Td>

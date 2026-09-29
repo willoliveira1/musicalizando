@@ -35,7 +35,12 @@ var simpleIntervals = map[string][]int{
 	"madd9":   {0, 2, 3, 7},
 }
 
-var tuningMidi = []int{40, 45, 50, 55, 59, 64} // E2 A2 D3 G3 B3 E4
+// Afinação de cada instrumento em MIDI, na ordem das cordas do dicionário.
+// No ukulele o sol da 4ª corda é agudo (afinação reentrante).
+var tuningMidiPorInstrumento = map[string][]int{
+	InstrumentGuitar:  {40, 45, 50, 55, 59, 64}, // E2 A2 D3 G3 B3 E4
+	InstrumentUkulele: {67, 60, 64, 69},         // G4 C4 E4 A4
+}
 
 // chordTones devolve as classes de nota que o acorde pode tocar e, nos
 // invertidos, a nota que precisa estar no baixo.
@@ -72,13 +77,24 @@ func pitchClass(note string) int {
 }
 
 // O dicionário tinha formas que tocavam nota fora do acorde, ficavam sem a
-// tônica ou erravam o baixo (revisão de 2026-09-23). As correções estão em
-// fixes.go; este teste impede que voltem.
+// tônica ou erravam o baixo: 17 no violão (revisão de 2026-09-23) e 3 no
+// ukulele (2026-09-27, as formas de Bmadd9, que eram as de Amadd9 copiadas
+// sem transpor). As correções estão em fixes.go; este teste impede que voltem.
 func TestEverySimpleShapeOnlyPlaysChordTones(t *testing.T) {
-	data, err := LoadSeed(InstrumentGuitar)
+	for _, instrumento := range Instruments {
+		t.Run(instrumento, func(t *testing.T) {
+			conferirDicionario(t, instrumento)
+		})
+	}
+}
+
+func conferirDicionario(t *testing.T, instrumento string) {
+	t.Helper()
+	data, err := LoadSeed(instrumento)
 	if err != nil {
 		t.Fatalf("LoadSeed: %v", err)
 	}
+	tuningMidi := tuningMidiPorInstrumento[instrumento]
 
 	conferidas := 0
 	for _, c := range data.Ordered() {
@@ -89,7 +105,7 @@ func TestEverySimpleShapeOnlyPlaysChordTones(t *testing.T) {
 		}
 
 		for i, p := range c.Positions {
-			frets, _, _ := applyFix(InstrumentGuitar, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
+			frets, _, _ := applyFix(instrumento, root, suffix, i+1, absoluteAll(p.Frets, p.BaseFret), p.Fingers, absoluteAll(orEmpty(p.Barres), p.BaseFret))
 			conferidas++
 
 			var notas []int
@@ -115,7 +131,7 @@ func TestEverySimpleShapeOnlyPlaysChordTones(t *testing.T) {
 		}
 	}
 
-	if conferidas < 1200 {
-		t.Errorf("só %d formas conferidas; esperava os ~1.200 acordes de tipo simples e invertido", conferidas)
+	if conferidas < 1000 {
+		t.Errorf("só %d formas conferidas em %s; esperava mais de mil", conferidas, instrumento)
 	}
 }

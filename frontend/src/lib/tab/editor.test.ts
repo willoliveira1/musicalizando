@@ -48,7 +48,7 @@ describe("técnicas", () => {
   it("5 h 7 gera três colunas na corda do cursor", () => {
     const state = run(start(), [digit("5", 0), { type: "technique", token: "h" }, digit("7", 1000)]);
     expect(tokens(state)).toEqual(["5", "h", "7"]);
-    expect(staveLines(layoutStave(state.doc.staves[0], STANDARD, 7))[5]).toBe("E|--5h7--");
+    expect(staveLines(layoutStave(state.doc.staves[0], STANDARD, 7))[5]).toBe("E|--5h7---");
   });
 
   it("técnica no meio do stave abre espaço para a próxima nota", () => {

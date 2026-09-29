@@ -493,3 +493,38 @@ test("na gaveta, a bolinha de status também abre a música", async ({ page, req
   await cartao.getByRole("img", { name: "Aprendendo" }).click();
   await expect(page.getByRole("tab", { name: /Wonderwall/ })).toBeVisible();
 });
+
+// Nome longo não pode quebrar em duas linhas (Etapa 23): foi o que aconteceu
+// com "Admirável Mundo Novo" quando os links ocupavam a largura com o nome do
+// site escrito.
+test("o nome da música cabe em uma linha só", async ({ page, request }) => {
+  const res = await request.post(`${TEST_SERVER}/api/songs`, {
+    data: {
+      title: "Admirável Mundo Novo",
+      artist: "Pitty",
+      status: "none",
+      genre: "",
+      notes: "",
+      links: [
+        { url: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/" },
+        { url: "https://tabs.ultimate-guitar.com/tab/pitty/admiravel-chip-novo-chords-1" },
+      ],
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+
+  await page.goto("/");
+  const nome = page.getByRole("button", { name: "Admirável Mundo Novo", exact: true });
+  await expect(nome).toBeVisible();
+
+  const linhas = await nome.evaluate((el) => {
+    const altura = el.getBoundingClientRect().height;
+    const alturaDaLinha = parseFloat(getComputedStyle(el).lineHeight);
+    return Math.round(altura / alturaDaLinha);
+  });
+  expect(linhas).toBe(1);
+
+  // Os links continuam clicáveis, agora como ícones.
+  await expect(page.getByRole("button", { name: "Cifra Club" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ultimate Guitar" })).toBeVisible();
+});

@@ -156,18 +156,47 @@ var shapeFixes = map[string]shapeFix{
 	},
 }
 
+// Ukulele: as três formas de Bmadd9 do chords-db são as de Amadd9 copiadas
+// sem transpor (tocam lá menor com nona). Conferido na varredura de
+// 2026-09-27, que achou só isto em 1.044 formas, e aprovado pelo usuário: a
+// mesma forma, dois trastes acima.
+var ukuleleFixes = map[string]shapeFix{
+	// [2 0 0 2] → [4 2 2 4]: si, ré, fá# e a nona dó#.
+	"B|madd9|1": {
+		Frets:   []int{4, 2, 2, 4},
+		Fingers: []int{3, 1, 1, 4},
+		Barres:  []int{},
+	},
+	// [5 4 5 2] → [7 6 7 4].
+	"B|madd9|2": {
+		Frets:   []int{7, 6, 7, 4},
+		Fingers: []int{3, 2, 4, 1},
+		Barres:  []int{},
+	},
+	// [4 4 5 3] → [6 6 7 5].
+	"B|madd9|3": {
+		Frets:   []int{6, 6, 7, 5},
+		Fingers: []int{2, 2, 3, 1},
+		Barres:  []int{},
+	},
+}
+
+func fixesFor(instrument string) map[string]shapeFix {
+	if instrument == InstrumentUkulele {
+		return ukuleleFixes
+	}
+	return shapeFixes
+}
+
 func fixKey(root, suffix string, position int) string {
 	return fmt.Sprintf("%s|%s|%d", root, suffix, position)
 }
 
 // applyFix devolve a forma corrigida, ou a original quando não há correção.
-// As correções revisadas até aqui são todas do violão; o ukulele entrou na
-// Etapa 22 sem nenhuma (as formas dele ainda não foram conferidas uma a uma).
+// Cada instrumento tem a sua lista: 20 formas no violão (Etapa 15) e 3 no
+// ukulele (Etapa 23), todas achadas pela mesma varredura harmônica.
 func applyFix(instrument, root, suffix string, position int, frets, fingers, barres []int) ([]int, []int, []int) {
-	if instrument != InstrumentGuitar {
-		return frets, fingers, barres
-	}
-	fix, ok := shapeFixes[fixKey(root, suffix, position)]
+	fix, ok := fixesFor(instrument)[fixKey(root, suffix, position)]
 	if !ok {
 		return frets, fingers, barres
 	}

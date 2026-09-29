@@ -35,21 +35,22 @@ const golden2: Stave = {
 describe("layoutStave / staveLines", () => {
   it("golden 1: o formato que o usuário pediu", () => {
     expect(staveLines(layoutStave(golden1, STANDARD, 30))).toEqual([
-      "E|------------------------------",
-      "B|-----------10-----------------",
-      "G|--------5---------------------",
-      "D|-------------------15--14--3--",
-      "A|--1--3---------12-------------",
-      "E|------------------------------",
+      "E|-------------------------------",
+      "B|-----------10------------------",
+      "G|--------5----------------------",
+      "D|-------------------15--14--3---",
+      "A|--1--3---------12--------------",
+      "E|-------------------------------",
     ]);
   });
 
   it("golden 2: técnicas ligam as notas, sem traços no meio", () => {
     const lines = staveLines(layoutStave(golden2, STANDARD, 20));
-    expect(lines[4]).toBe("A|--5h7p5--7b9r7--5/7--7v--");
-    expect(lines[4]).toHaveLength(2 + 25);
+    expect(lines[4]).toBe("A|--5h7p5--7b9r7--5/7--7v---");
+    // 26 caracteres: as colunas mais o separador e a casa da próxima nota.
+    expect(lines[4]).toHaveLength(2 + 26);
     for (const i of [0, 1, 2, 3, 5]) {
-      expect(lines[i]).toBe(lines[i][0] + "|" + "-".repeat(25));
+      expect(lines[i]).toBe(lines[i][0] + "|" + "-".repeat(26));
     }
   });
 
@@ -71,8 +72,8 @@ describe("layoutStave / staveLines", () => {
 
   it("linha maior que a largura mínima não é cortada nem preenchida", () => {
     // As colunas já ocupam 30 caracteres; com largura mínima 10 a linha sai igual.
-    expect(staveLines(layoutStave(golden1, STANDARD, 10))[4]).toBe("A|--1--3---------12-------------");
-    expect(staveLines(layoutStave(golden1, STANDARD, 40))[4]).toBe("A|--1--3---------12-------------" + "-".repeat(10));
+    expect(staveLines(layoutStave(golden1, STANDARD, 10))[4]).toBe("A|--1--3---------12--------------");
+    expect(staveLines(layoutStave(golden1, STANDARD, 40))[4]).toBe("A|--1--3---------12--------------" + "-".repeat(9));
   });
 });
 
@@ -86,7 +87,7 @@ describe("renderTabText", () => {
     expect(lines[1]).toBe("Afinação: Padrão · BPM: 90");
     expect(text).toContain("(h) Hammer On");
     expect(text).toContain("Pauta 1:");
-    expect(text).toContain("A|--1--3---------12-------------");
+    expect(text).toContain("A|--1--3---------12--------------");
   });
 
   it("sem cabeçalho começa no Stave 1 e numera os staves", () => {
