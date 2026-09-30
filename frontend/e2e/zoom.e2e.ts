@@ -19,6 +19,9 @@ async function abrirAba(page: import("@playwright/test").Page, request: import("
   expect(res.ok()).toBeTruthy();
   await page.goto("/");
   await page.locator("table tbody tr").getByRole("button", { name: "Cifra Club" }).click();
+  // Esperar a aba ficar selecionada (a tela da aba no ar), senão um atalho
+  // disparado em seguida chega antes da rota #/aba e não faz nada.
+  await expect(page.getByRole("tab", { name: /Cifra Club/ })).toHaveAttribute("aria-selected", "true");
 }
 
 const zoomDoRotulo = (page: import("@playwright/test").Page) =>

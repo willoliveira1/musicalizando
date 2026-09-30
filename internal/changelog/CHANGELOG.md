@@ -7,6 +7,10 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.8.1 — 2026-09-29
+
+- Com abas abertas, clique duplo em "Repertório" abre a lista completa direto, sem passar pela gaveta.
+
 ## 1.8.0 — 2026-09-29
 
 - Zoom nas páginas abertas: botões − e + na barra de abas e os atalhos Ctrl+= , Ctrl+− e Ctrl+0.

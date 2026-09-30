@@ -27,7 +27,12 @@ async function openCifraTab(page: Page, request: APIRequestContext) {
   expect(res.ok()).toBeTruthy();
   await page.goto("/");
   await page.locator("table tbody tr").filter({ hasText: "Wonderwall" }).getByRole("button", { name: "Cifra Club" }).click();
-  await expect(page.getByRole("tab", { name: "Wonderwall — Cifra Club" })).toBeVisible();
+  // aria-selected só fica true quando a tela da aba está no ar: esperar apenas
+  // a aba aparecer deixa o atalho chegar antes da rota #/aba e não fazer nada.
+  await expect(page.getByRole("tab", { name: "Wonderwall — Cifra Club" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 }
 
 test("abrir um link registra tab.open com o site e o modo", async ({ request, page }) => {

@@ -449,3 +449,43 @@ test("Esc em outra página não fecha abas", async ({ request, page }) => {
 
   await expect(page.getByRole("tab")).toHaveCount(1);
 });
+
+// Clique duplo em "Repertório" (Etapa 25): atalho para a lista completa.
+test("com abas abertas, clique duplo em Repertório abre a lista completa", async ({ page, request }) => {
+  await createSong(request, "Wonderwall", ["https://www.cifraclub.com.br/oasis/wonderwall/"]);
+  await page.goto("/");
+  await page.locator("table tbody tr").getByRole("button", { name: "Cifra Club" }).click();
+  await expect(page).toHaveURL(/#\/aba$/);
+
+  const repertorio = page.getByRole("navigation").getByRole("link", { name: "Repertório" });
+
+  // Clique simples continua abrindo a gaveta.
+  await repertorio.click();
+  await expect(page.getByRole("complementary", { name: "Repertório" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/aba$/);
+
+  // Clique duplo leva para a lista completa, com a aba intacta.
+  await repertorio.dblclick();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole("heading", { name: "Repertório" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Repertório" })).toBeHidden();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+});
+
+test("na barra recolhida, o clique duplo faz o mesmo", async ({ page, request }) => {
+  await createSong(request, "Wonderwall", ["https://www.cifraclub.com.br/oasis/wonderwall/"]);
+  await page.goto("/");
+  await page.locator("table tbody tr").getByRole("button", { name: "Cifra Club" }).click();
+  await page.getByRole("button", { name: "Minimizar menu" }).click();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Repertório" }).dblclick();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole("tab")).toHaveCount(1);
+});
+
+test("sem abas abertas, o clique duplo não atrapalha", async ({ page }) => {
+  await page.goto("/#/acordes");
+  await page.getByRole("navigation").getByRole("link", { name: "Repertório" }).dblclick();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole("heading", { name: "Repertório" })).toBeVisible();
+});

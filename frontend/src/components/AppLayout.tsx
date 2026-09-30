@@ -60,20 +60,28 @@ export function AppLayout() {
 // fica destacado com a gaveta aberta ou no Repertório em tela cheia.
 function useNavItem() {
   const location = useLocation();
-  const { tabs, drawerOpen, toggleDrawer } = useWorkspace();
+  const { tabs, drawerOpen, toggleDrawer, openFullList } = useWorkspace();
 
   return (path: string) => {
     if (path !== "/") {
-      return { active: location.pathname === path, onClick: undefined };
+      return { active: location.pathname === path, onClick: undefined, onDoubleClick: undefined };
     }
-    const onClick =
-      tabs.length > 0
-        ? (e: MouseEvent) => {
-            e.preventDefault();
-            toggleDrawer();
-          }
-        : undefined;
-    return { active: drawerOpen || location.pathname === "/", onClick };
+    const comAbas = tabs.length > 0;
+    const onClick = comAbas
+      ? (e: MouseEvent) => {
+          e.preventDefault();
+          toggleDrawer();
+        }
+      : undefined;
+    // Clique duplo vai direto para a lista completa (Etapa 25). O primeiro
+    // clique já abriu a gaveta; ela some quando a lista entra.
+    const onDoubleClick = comAbas
+      ? (e: MouseEvent) => {
+          e.preventDefault();
+          openFullList();
+        }
+      : undefined;
+    return { active: drawerOpen || location.pathname === "/", onClick, onDoubleClick };
   };
 }
 
@@ -146,25 +154,11 @@ function ExpandedNav() {
                   : "2px solid transparent",
             }}
           >
-            <NavLink
-              component={Link}
-              to={tela.path}
-              draggable={false}
-              label={tela.label}
-              leftSection={<tela.icon size={18} />}
-              active={navItem(tela.path).active}
-              onClick={navItem(tela.path).onClick}
-            />
+            <NavItemLink tela={tela} item={navItem(tela.path)} />
           </Box>
         ))}
 
-        <NavLink
-          component={Link}
-          to={settingsScreen.path}
-          label={settingsScreen.label}
-          leftSection={<settingsScreen.icon size={18} />}
-          active={navItem(settingsScreen.path).active}
-        />
+        <NavItemLink tela={settingsScreen} item={navItem(settingsScreen.path)} />
       </Stack>
 
       {health.isError ? (
@@ -179,6 +173,29 @@ function ExpandedNav() {
         )
       )}
     </>
+  );
+}
+
+// O item do menu: os dois usos (as telas arrastáveis e as Configurações) têm
+// os mesmos adornos.
+function NavItemLink({
+  tela,
+  item,
+}: {
+  tela: { label: string; path: string; icon: typeof IconPlugConnectedX };
+  item: ReturnType<ReturnType<typeof useNavItem>>;
+}) {
+  return (
+    <NavLink
+      component={Link}
+      to={tela.path}
+      draggable={false}
+      label={tela.label}
+      leftSection={<tela.icon size={18} />}
+      active={item.active}
+      onClick={item.onClick}
+      onDoubleClick={item.onDoubleClick}
+    />
   );
 }
 
@@ -197,7 +214,7 @@ function CollapsedNav() {
       </ActionIcon>
 
       {[...telas, settingsScreen].map((item) => {
-        const { active, onClick } = navItem(item.path);
+        const { active, onClick, onDoubleClick } = navItem(item.path);
         return (
           <Tooltip key={item.path} label={item.label} position="right">
             <ActionIcon
@@ -209,6 +226,7 @@ function CollapsedNav() {
               aria-label={item.label}
               data-active={active || undefined}
               onClick={onClick}
+              onDoubleClick={onDoubleClick}
             >
               <item.icon size={20} />
             </ActionIcon>
