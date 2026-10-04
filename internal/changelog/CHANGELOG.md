@@ -7,6 +7,11 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.9.0 — 2026-10-03
+
+- No Songsterr, o aviso que para a música para vender o Plus é dispensado sozinho: o app clica em "continuar com pausas de sincronização" por você.
+- A enquete do Songsterr que cobre a barra do player também é fechada sozinha.
+
 ## 1.8.1 — 2026-09-29
 
 - Com abas abertas, clique duplo em "Repertório" abre a lista completa direto, sem passar pela gaveta.

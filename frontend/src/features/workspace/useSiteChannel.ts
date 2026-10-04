@@ -4,6 +4,7 @@ import { DevtoolsConnection } from "../../lib/devtools/session";
 import { cookiePatchSource, isCifraClubUrl, type CifraClubVersion } from "../../lib/sites/cookiePatch";
 import { darkOverlaySource } from "../../lib/sites/darkOverlay";
 import { emulatedMediaParams, isAppTarget, isPageTarget, type DarkTheme } from "../../lib/sites/darkTheme";
+import { songsterrPatchSource } from "../../lib/sites/songsterrPatch";
 import { zoomFor, type SiteZoomMap } from "../../lib/sites/zoom";
 import { log } from "../../log";
 
@@ -14,6 +15,7 @@ type Session = {
   url: string;
   cookies?: string; // identificador do script de cookies instalado
   overlay?: string; // identificador do script que escurece
+  songsterr?: string; // identificador do script que dispensa os popups do Songsterr
 };
 
 export type ChannelState = {
@@ -189,6 +191,9 @@ class SiteChannel {
       session.overlay,
       this.state.theme === "on" ? darkOverlaySource() : null,
     );
+    // Os popups do Songsterr (Etapa 26) não dependem de preferência nenhuma:
+    // o script é sempre instalado e só age no site dele.
+    session.songsterr = await this.reinstall(session, session.songsterr, songsterrPatchSource());
     await this.applyZoomToWindows();
   }
 
