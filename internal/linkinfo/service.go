@@ -58,7 +58,7 @@ func (s *Service) FetchInfo(ctx context.Context, rawURL string) (Info, error) {
 	case "songsterr":
 		info = s.songsterr(ctx, u, info)
 	case "ultimateguitar":
-		info = ultimateGuitar(u, info)
+		info = s.ultimateGuitar(ctx, u, info)
 	case "youtube":
 		info = s.youtube(ctx, rawURL, info)
 	}
@@ -189,7 +189,58 @@ var (
 	ugSuffixes     = []string{"chords", "tabs", "tab", "bass", "ukulele", "guitar-pro", "power", "drums", "video", "official"}
 )
 
-func ultimateGuitar(u *url.URL, info Info) Info {
+// Título da página do Ultimate Guitar: "INÍCIO DO FIM CHORDS by Banda Exemplo @
+// Ultimate-Guitar.Com". O nome da música vem em caixa alta e com o tipo da
+// transcrição colado no fim.
+var ugPageTitleRe = regexp.MustCompile(`(?i)^(.+?)\s+by\s+(.+?)\s*@\s*Ultimate-Guitar\.Com`)
+
+// Tipos que o site cola no fim do nome da música, do mais longo para o mais
+// curto (senão "bass tab" perderia o "tab" para a entrada mais curta).
+var ugTitleKinds = []string{
+	"ukulele chords", "guitar pro tab", "drum tabs", "drum tab", "bass tabs", "bass tab",
+	"power tab", "guitar pro", "official", "chords", "tabs", "tab",
+}
+
+// parseUltimateGuitarTitle tira o nome e o artista do título da página.
+func parseUltimateGuitarTitle(title string) (songTitle, artist string, ok bool) {
+	m := ugPageTitleRe.FindStringSubmatch(title)
+	if m == nil {
+		return "", "", false
+	}
+	nome := strings.TrimSpace(m[1])
+	for _, kind := range ugTitleKinds {
+		if len(nome) > len(kind) && strings.EqualFold(nome[len(nome)-len(kind):], kind) {
+			nome = strings.TrimSpace(nome[:len(nome)-len(kind)])
+			break
+		}
+	}
+	if nome == "" {
+		return "", "", false
+	}
+	return fixAllCaps(nome), strings.TrimSpace(m[2]), true
+}
+
+// fixAllCaps arruma o que vem gritado ("INÍCIO DO FIM" → "Início Do Fim"). Texto que
+// já tem minúscula fica como está: nome escrito de propósito em caixa alta
+// pelo artista não é problema nosso.
+func fixAllCaps(s string) string {
+	if strings.ToUpper(s) != s {
+		return s
+	}
+	palavras := strings.Fields(strings.ToLower(s))
+	for i, p := range palavras {
+		r := []rune(p)
+		r[0] = unicode.ToUpper(r[0])
+		palavras[i] = string(r)
+	}
+	return strings.Join(palavras, " ")
+}
+
+// ultimateGuitar tira nome e artista do endereço. Quando o endereço não tem
+// nome nenhum — "/tab/6077507", que é o que o site copia hoje —, busca o
+// título da página (o Ultimate Guitar responde a quem pergunta de fora, ao
+// contrário do Chordify).
+func (s *Service) ultimateGuitar(ctx context.Context, u *url.URL, info Info) Info {
 	segs := pathSegments(u)
 
 	tabIdx := -1
@@ -200,6 +251,11 @@ func ultimateGuitar(u *url.URL, info Info) Info {
 		}
 	}
 	if tabIdx < 0 || tabIdx+2 >= len(segs) {
+		if title, ok := s.fetchTitle(ctx, u.String()); ok {
+			if nome, artista, ok := parseUltimateGuitarTitle(title); ok {
+				info.Title, info.Artist = nome, artista
+			}
+		}
 		return info
 	}
 

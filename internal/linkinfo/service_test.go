@@ -49,7 +49,7 @@ func TestUltimateGuitar(t *testing.T) {
 		if err != nil {
 			t.Fatalf("url.Parse: %v", err)
 		}
-		info := ultimateGuitar(u, Info{Provider: "ultimateguitar"})
+		info := NewService().ultimateGuitar(context.Background(), u, Info{Provider: "ultimateguitar"})
 		if info.Artist != c.wantArtist || info.Title != c.wantTitle {
 			t.Errorf("ultimateGuitar(%q) = {%q, %q}, want {%q, %q}",
 				c.rawURL, info.Artist, info.Title, c.wantArtist, c.wantTitle)
@@ -176,5 +176,52 @@ func TestFetchInfoTimeoutFallsBackToSlug(t *testing.T) {
 	got := svc.cifraClub(context.Background(), u, Info{Provider: "cifraclub"})
 	if got.Title != "Wonderwall" || got.Artist != "Oasis" {
 		t.Fatalf("esperava fallback pro slug: got %+v", got)
+	}
+}
+
+// O endereço que o Ultimate Guitar copia hoje não tem nome nenhum
+// ("/tab/6077507"): o nome e o artista só existem no título da página.
+func TestParseUltimateGuitarTitle(t *testing.T) {
+	cases := []struct {
+		title      string
+		wantTitle  string
+		wantArtist string
+		wantOK     bool
+	}{
+		{"INÍCIO DO FIM CHORDS by Banda Exemplo @ Ultimate-Guitar.Com", "Início Do Fim", "Banda Exemplo", true},
+		{"WONDERWALL TABS by Oasis @ Ultimate-Guitar.Com", "Wonderwall", "Oasis", true},
+		{"ADAM'S SONG BASS TAB by blink-182 @ Ultimate-Guitar.Com", "Adam's Song", "blink-182", true},
+		{"ONE GUITAR PRO TAB by Metallica @ Ultimate-Guitar.Com", "One", "Metallica", true},
+		// Nome que o artista escreve em caixa alta de propósito continua como está.
+		{"Birds Of A Feather CHORDS by Billie Eilish @ Ultimate-Guitar.Com", "Birds Of A Feather", "Billie Eilish", true},
+		// Título que não é de página de tablatura.
+		{"Ultimate Guitar | Official Tabs and Chords", "", "", false},
+		{"", "", "", false},
+	}
+
+	for _, c := range cases {
+		gotTitle, gotArtist, ok := parseUltimateGuitarTitle(c.title)
+		if ok != c.wantOK || gotTitle != c.wantTitle || gotArtist != c.wantArtist {
+			t.Errorf("parseUltimateGuitarTitle(%q) = {%q, %q, %v}, want {%q, %q, %v}",
+				c.title, gotTitle, gotArtist, ok, c.wantTitle, c.wantArtist, c.wantOK)
+		}
+	}
+}
+
+// Sem nome no endereço, o serviço busca o título da página.
+func TestUltimateGuitarSemSlugUsaOTituloDaPagina(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><head><title>IN&Iacute;CIO DO FIM CHORDS by Banda Exemplo @ Ultimate-Guitar.Com</title></head></html>"))
+	}))
+	defer srv.Close()
+
+	u, err := url.Parse(srv.URL + "/tab/6077507")
+	if err != nil {
+		t.Fatalf("url.Parse: %v", err)
+	}
+	info := NewService().ultimateGuitar(context.Background(), u, Info{Provider: "ultimateguitar"})
+	if info.Title != "Início Do Fim" || info.Artist != "Banda Exemplo" {
+		t.Fatalf("info = {%q, %q}, want {%q, %q}", info.Title, info.Artist, "Início Do Fim", "Banda Exemplo")
 	}
 }

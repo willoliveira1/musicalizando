@@ -149,3 +149,21 @@ test("o logo aparece na barra lateral aberta e recolhida", async ({ page }) => {
   await page.getByRole("button", { name: "Minimizar menu" }).click();
   await expect(page.locator("[data-app-logo]")).toBeVisible();
 });
+
+// O logo ao lado do título deixou pouca largura: em "lg" o nome quebrava em
+// duas linhas dentro dos 220 px da barra.
+test("o título da barra lateral cabe em uma linha e não encosta no botão", async ({ page }) => {
+  await page.goto("/");
+
+  const titulo = page.getByText("Agrega Músicas", { exact: true });
+  const linhas = await titulo.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  });
+  expect(linhas).toBe(1);
+
+  const texto = (await titulo.boundingBox())!;
+  const botao = (await page.getByRole("button", { name: "Minimizar menu" }).boundingBox())!;
+  expect(texto.x + texto.width).toBeLessThanOrEqual(botao.x);
+});

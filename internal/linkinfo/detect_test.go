@@ -76,3 +76,23 @@ func TestCanonicalKeySeparaPaginasDiferentes(t *testing.T) {
 		}
 	}
 }
+
+func TestTitleFromSlug(t *testing.T) {
+	cases := map[string]string{
+		// O caso que motivou: o Chordify fica atrás do Cloudflare e o endereço
+		// é tudo o que dá para ler.
+		"https://chordify.net/chords/play-the-fool-future-mondays-topic": "Play The Fool Future Mondays",
+		"https://chordify.net/chords/wonderwall-oasis":                   "Wonderwall Oasis",
+		// Sem nada aproveitável no fim do endereço.
+		"https://tabs.ultimate-guitar.com/tab/6077507": "",
+		"https://chordify.net/":                        "",
+		"https://exemplo.com/index.html":               "",
+		"não é url":                                    "",
+	}
+
+	for in, want := range cases {
+		if got := TitleFromSlug(in); got != want {
+			t.Errorf("TitleFromSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

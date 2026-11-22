@@ -5,7 +5,9 @@ package linkinfo
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
+	"unicode"
 )
 
 // DetectProvider identifica o site pelo host da URL (ignorando "www." e "m.").
@@ -79,4 +81,46 @@ func CanonicalKey(rawURL string) string {
 		key += "?" + encoded
 	}
 	return key
+}
+
+// slugLike diz se o texto parece um "slug" de endereço: letras, números e
+// hífens, com pelo menos duas palavras. "play-the-fool-future-mondays-topic"
+// passa; "6077507" e "index.html" não.
+var slugLike = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)+$`)
+
+// TitleFromSlug tira um nome legível do fim do endereço, para o caso em que o
+// site não deixa ninguém ler a página dele — é o do Chordify, que fica atrás
+// de uma verificação do Cloudflare (Etapa 29). Devolve "" quando o endereço
+// não tem nada aproveitável.
+//
+// Não é o nome certo: no Chordify o endereço junta música e artista sem
+// separador ("play-the-fool-future-mondays-topic"), e não há como saber onde
+// um acaba e o outro começa. Mas é melhor do que gravar a URL no lugar do
+// nome, que era o que a importação em lote fazia.
+func TitleFromSlug(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+
+	var slug string
+	for _, seg := range strings.Split(u.Path, "/") {
+		if seg != "" {
+			slug = strings.ToLower(seg)
+		}
+	}
+	// "-topic" é sobra do canal automático do YouTube, de onde o Chordify tira
+	// o endereço; não é parte do nome de nada.
+	slug = strings.TrimSuffix(slug, "-topic")
+	if !slugLike.MatchString(slug) {
+		return ""
+	}
+
+	palavras := strings.Split(slug, "-")
+	for i, p := range palavras {
+		r := []rune(p)
+		r[0] = unicode.ToUpper(r[0])
+		palavras[i] = string(r)
+	}
+	return strings.Join(palavras, " ")
 }

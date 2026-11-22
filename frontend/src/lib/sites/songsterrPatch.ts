@@ -9,6 +9,8 @@
 // (`toString()`), então precisam ser autocontidas: nada de chamar helpers de
 // fora, senão elas quebram dentro do site.
 
+import { PENDING_ATTR } from "./trustedClick";
+
 export const SONGSTERR_HOST = "songsterr.com";
 
 // A enquete tem id, e não só classe gerada no build: é a âncora estável dela.
@@ -62,6 +64,7 @@ export function songsterrPatchSource(): string {
   var HOST = ${JSON.stringify(SONGSTERR_HOST)};
   var SURVEY_ID = ${JSON.stringify(SURVEY_ID)};
   var COUNT = ${JSON.stringify(PATCH_COUNT_ATTR)};
+  var PENDING = ${JSON.stringify(PENDING_ATTR)};
   try {
     if (location.hostname !== HOST && !location.hostname.endsWith("." + HOST)) return;
 
@@ -88,6 +91,15 @@ export function songsterrPatchSource(): string {
       contar(tipo);
     };
 
+    // O aviso das pausas deixou de responder a clique de script (medido em
+    // 2026-11-22): o site passou a exigir gesto de usuário ali. Então aqui só
+    // marcamos o link — quem clica de verdade é o app, pelo canal DevTools
+    // (src/lib/sites/trustedClick.ts).
+    var marcar = function (alvo, tipo) {
+      alvo.setAttribute(PENDING, "0");
+      contar(tipo);
+    };
+
     var dadosDoLink = function (a) {
       return { href: a.getAttribute("href") || "", text: a.textContent || "" };
     };
@@ -106,7 +118,7 @@ export function songsterrPatchSource(): string {
         }
         if (!continuar) continue;
         tratados.add(dialogo);
-        insistir(dialogo, continuar, "sync");
+        marcar(continuar, "sync");
       }
 
       // A enquete: fechar no × dela, como o usuário faria.

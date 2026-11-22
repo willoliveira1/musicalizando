@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PENDING_ATTR } from "./trustedClick";
 import {
   isContinueLink,
   isSongsterrUrl,
@@ -76,8 +77,14 @@ describe("songsterrPatchSource", () => {
   it("conta separado o aviso e a enquete", () => {
     expect(syncCountAttr()).toBe("data-agrega-songsterr-sync");
     expect(surveyCountAttr()).toBe("data-agrega-songsterr-survey");
-    expect(fonte).toContain('insistir(dialogo, continuar, "sync")');
+    // O aviso das pausas só é marcado: quem clica nele é o app, com um clique
+    // de verdade, porque o site parou de aceitar clique de script (Etapa 29).
+    expect(fonte).toContain('marcar(continuar, "sync")');
     expect(fonte).toContain('insistir(enquete, fechar, "survey")');
+  });
+
+  it("marca o aviso com o atributo que o app procura", () => {
+    expect(fonte).toContain(PENDING_ATTR);
   });
 
   it("insiste no clique, porque o primeiro cai no vazio", () => {

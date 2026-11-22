@@ -48,9 +48,15 @@ test("aumentar o zoom faz o site embutido refluir", async ({ app }) => {
 
   await expect.poll(() => viewport(frame), { timeout: 15_000 }).toBeLessThan(antes * 0.9);
 
-  // Voltar ao normal devolve a largura de antes.
+  // Voltar ao normal devolve a largura de antes. A comparação tem folga de
+  // uma barra de rolagem (~20 px): a página do Cifra Club carrega conteúdo
+  // enquanto o teste roda e a barra vai e vem, o que fazia a igualdade exata
+  // falhar sem nada de errado com o zoom (visto em 2026-11-21: 1029 × 1044).
   await app.page.getByRole("button", { name: /^Zoom do site:/ }).click();
-  await expect.poll(() => viewport(frame), { timeout: 15_000 }).toBe(antes);
+  await expect
+    .poll(() => viewport(frame), { timeout: 15_000 })
+    .toBeGreaterThan(antes - 20);
+  expect(await viewport(frame)).toBeLessThan(antes + 20);
 });
 
 test("o zoom também chega na janela colada", async ({ app }) => {

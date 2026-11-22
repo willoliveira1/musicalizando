@@ -5,7 +5,8 @@ import { cookiePatchSource, isCifraClubUrl, type CifraClubVersion } from "../../
 import { darkOverlaySource } from "../../lib/sites/darkOverlay";
 import { needsMetricsOverride, patchesFor } from "../../lib/sites/patches";
 import { emulatedMediaParams, isAppTarget, isPageTarget, type DarkTheme } from "../../lib/sites/darkTheme";
-import { songsterrPatchSource } from "../../lib/sites/songsterrPatch";
+import { isSongsterrUrl, songsterrPatchSource } from "../../lib/sites/songsterrPatch";
+import { clickEvents, isClickPoint, pendingClickExpression } from "../../lib/sites/trustedClick";
 import { zoomFor, type SiteZoomMap } from "../../lib/sites/zoom";
 import { log } from "../../log";
 
@@ -22,7 +23,12 @@ type Session = {
   cookies?: Installed; // remendo de cookies do Cifra Club
   overlay?: Installed; // escurecer por cima
   songsterr?: Installed; // dispensar os popups do Songsterr
+  // Vigia do clique de verdade: só existe na janela do Songsterr.
+  clickTimer?: ReturnType<typeof setInterval>;
 };
+
+// De quanto em quanto tempo o app olha se o remendo marcou algo para clicar.
+const CLICK_POLL_MS = 400;
 
 export type ChannelState = {
   version: CifraClubVersion;
@@ -85,7 +91,10 @@ class SiteChannel {
     conn.on("Target.detachedFromTarget", (message) => {
       const sessionId = message.params?.sessionId;
       for (const [targetId, session] of this.sessions) {
-        if (session.sessionId === sessionId) this.sessions.delete(targetId);
+        if (session.sessionId === sessionId) {
+          this.stopWatchingClicks(session);
+          this.sessions.delete(targetId);
+        }
       }
     });
 
@@ -136,9 +145,41 @@ class SiteChannel {
   close() {
     this.areaObserver?.disconnect();
     this.areaObserver = null;
+    for (const session of this.sessions.values()) this.stopWatchingClicks(session);
     this.conn?.close();
     this.conn = null;
     this.sessions.clear();
+  }
+
+  // O Songsterr deixou de responder ao clique que o remendo dava de dentro da
+  // página: ele agora só marca o link, e o clique de verdade sai daqui, pelo
+  // canal DevTools (Etapa 29). Só a janela do Songsterr é vigiada — nenhum
+  // outro site recebe clique do app.
+  private watchClicks(session: Session) {
+    if (session.clickTimer || !isSongsterrUrl(session.url)) return;
+    session.clickTimer = setInterval(() => void this.clickPending(session), CLICK_POLL_MS);
+  }
+
+  private stopWatchingClicks(session: Session) {
+    if (!session.clickTimer) return;
+    clearInterval(session.clickTimer);
+    session.clickTimer = undefined;
+  }
+
+  private async clickPending(session: Session) {
+    const conn = this.conn;
+    if (!conn) return;
+
+    const resposta = await conn
+      .send("Runtime.evaluate", { expression: pendingClickExpression(), returnByValue: true }, session.sessionId)
+      .catch(() => null);
+    const ponto = resposta?.result?.result?.value;
+    if (!isClickPoint(ponto)) return;
+
+    for (const evento of clickEvents(ponto)) {
+      await conn.send("Input.dispatchMouseEvent", evento, session.sessionId);
+    }
+    log.info("site.clique_de_verdade", { url: session.url, x: Math.round(ponto.x), y: Math.round(ponto.y) });
   }
 
   private async attach(targetId: string, url: string): Promise<void> {
@@ -220,6 +261,7 @@ class SiteChannel {
       session.songsterr,
       remendos.songsterr ? songsterrPatchSource() : null,
     );
+    this.watchClicks(session);
     await this.applyZoomToWindows();
   }
 

@@ -72,6 +72,10 @@ func main() {
 			}
 			linha.Titulo, linha.Artista = strings.TrimSpace(dados.Title), dados.Artist
 			if linha.Titulo == "" {
+				// Site que não deixa ler a página (Chordify): o fim do
+				// endereço ainda dá um nome legível, melhor do que gravar a
+				// URL no lugar do nome (Etapa 29).
+				linha.Titulo = linkinfo.TitleFromSlug(linha.URL)
 				semInfo++
 			}
 			time.Sleep(250 * time.Millisecond) // sem apressar os sites

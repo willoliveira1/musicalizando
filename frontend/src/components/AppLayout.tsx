@@ -170,8 +170,10 @@ function ExpandedNav({ toggle }: { toggle: SidebarToggle }) {
     <>
       <Group justify="space-between" wrap="nowrap" gap="xs" mb="md">
         <Group gap={8} wrap="nowrap">
-          <Image src={logo} w={26} h={26} alt="" data-app-logo />
-          <Text fw={700} size="lg">
+          <Image src={logo} w={24} h={24} alt="" data-app-logo />
+          {/* Com o logo ao lado sobram ~116 px para o título dentro dos 220 px
+              da barra, e em "lg" o nome quebrava em duas linhas. */}
+          <Text fw={700} size="md" style={{ whiteSpace: "nowrap" }}>
             Agrega Músicas
           </Text>
         </Group>

@@ -7,6 +7,12 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.11.0 — 2026-11-22
+
+- O aviso do Songsterr que para a música para vender o Plus voltou a ser dispensado sozinho. O site passou a exigir um clique de gente de verdade ali, então agora quem clica é o app, e não mais um script dentro da página.
+- Link do Ultimate Guitar copiado sem o nome da música (".../tab/6077507") passa a ser reconhecido: o nome e o artista vêm do título da página.
+- O título na barra lateral deixou de quebrar em duas linhas ao lado do logo.
+
 ## 1.10.0 — 2026-11-21
 
 - A mesma música deixa de entrar duas vezes por causa de acento ou pontuação: cadastrar "Admiravel Chip Novo" quando já existe "Admirável Chip Novo" do mesmo artista acrescenta o link na que já está lá.

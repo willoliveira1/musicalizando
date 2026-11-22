@@ -18,6 +18,8 @@ export type DevtoolsMessage = {
     sessionId?: string;
     identifier?: string;
     targetInfos?: { targetId: string; type: string; url: string }[];
+    // Runtime.evaluate: o valor devolvido pela página (com returnByValue).
+    result?: { value?: unknown };
   };
 };
 
