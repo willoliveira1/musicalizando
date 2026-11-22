@@ -580,3 +580,27 @@ test("renomear uma música para outra que já existe é recusado", async ({ page
   await expect(page.getByText('Já existe "Admiravel Chip Novo" de Pitty no repertório')).toBeVisible();
   await expect(page.locator("table tbody tr")).toHaveCount(2);
 });
+
+// O botão do cabeçalho da gaveta troca a ordem da lista sem abrir a lista
+// completa: por artista (padrão) ou pelo nome da música.
+test("na gaveta, o botão do cabeçalho alterna a ordem entre música e artista", async ({ page, request }) => {
+  await criarMusica(request, { title: "Zumbi", artist: "Alice" });
+  await criarMusica(request, { title: "Amanhã", artist: "Zeca" });
+
+  await page.goto("/");
+  // Abre uma aba primeiro, para a gaveta existir por cima do site.
+  await page.locator("table tbody tr").filter({ hasText: "Zumbi" }).getByRole("button", { name: "Cifra Club" }).click();
+  await page.getByRole("link", { name: "Repertório" }).click();
+
+  const gaveta = page.getByRole("complementary", { name: "Repertório" });
+  const cartoes = gaveta.locator(".song-card");
+
+  // Padrão: por artista (Alice antes de Zeca).
+  await expect(cartoes).toHaveText([/Zumbi/, /Amanhã/]);
+
+  await gaveta.getByRole("button", { name: "Ordenar por música" }).click();
+  await expect(cartoes).toHaveText([/Amanhã/, /Zumbi/]);
+
+  await gaveta.getByRole("button", { name: "Ordenar por artista" }).click();
+  await expect(cartoes).toHaveText([/Zumbi/, /Amanhã/]);
+});

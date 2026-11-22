@@ -1,6 +1,6 @@
 import { ActionIcon, Box, Button, Group, Paper, ScrollArea, Stack, Text, TextInput, Tooltip, Transition } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconList, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
+import { IconList, IconMusic, IconPlus, IconSearch, IconUser, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useSongs, type Song } from "../../api/songs";
 import { EmptyState } from "../../components/EmptyState";
@@ -52,8 +52,12 @@ function DrawerContent() {
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [creating, setCreating] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  // A gaveta segue a ordenação escolhida na lista completa (Etapa 24).
-  const [sort] = useSongSort();
+  // A gaveta segue a ordenação escolhida na lista completa (Etapa 24) e o
+  // botão do cabeçalho alterna entre música e artista — a escolha vale para
+  // as duas listas.
+  const [sort, setSort] = useSongSort();
+  const byArtist = sort.column === "artist";
+  const sortLabel = byArtist ? "Ordenar por música" : "Ordenar por artista";
   const songsQuery = useSongs({ q: debouncedSearch, status: "", sort });
 
   useEffect(() => {
@@ -66,6 +70,16 @@ function DrawerContent() {
         <Group justify="space-between">
           <Text fw={700}>Repertório</Text>
           <Group gap={6}>
+            <Tooltip label={sortLabel}>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                aria-label={sortLabel}
+                onClick={() => setSort({ column: byArtist ? "title" : "artist", dir: "asc" })}
+              >
+                {byArtist ? <IconMusic size={16} /> : <IconUser size={16} />}
+              </ActionIcon>
+            </Tooltip>
             <ActionIcon aria-label="Nova música" onClick={() => setCreating(true)}>
               <IconPlus size={16} />
             </ActionIcon>
