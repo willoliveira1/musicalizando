@@ -3,8 +3,11 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts", // .e2e.ts para o Vitest não pegar esses arquivos
-  workers: 1, // um único banco compartilhado: testes em série
-  fullyParallel: false,
+  // Cada worker tem o seu banco dentro do mesmo testserver (ele separa pelo
+  // cabeçalho X-Test-Tenant), então dá para rodar em paralelo. Em série a
+  // bateria levava ~10 min (Etapa 28).
+  workers: 4,
+  fullyParallel: true,
   retries: 0,
   reporter: "list",
   use: {

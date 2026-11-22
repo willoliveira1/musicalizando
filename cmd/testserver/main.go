@@ -1,5 +1,11 @@
 // Comando testserver sobe a API real com um banco SQLite numa pasta temporária,
 // para os testes de interface (Playwright). Nunca entra no binário da aplicação.
+//
+// Ele atende vários "inquilinos" ao mesmo tempo (Etapa 28): cada worker do
+// Playwright manda o cabeçalho X-Test-Tenant com o número dele e recebe um
+// banco só seu. Era isso ou subir um servidor por worker — e aí cada arquivo
+// de teste teria de descobrir em que porta falar. Assim o endereço continua
+// um só e nenhum teste precisou mudar.
 package main
 
 import (
@@ -22,16 +28,24 @@ import (
 )
 
 var (
-	dataDir = filepath.Join(os.TempDir(), "agrega-e2e")
-	// Fora de dataDir, que é apagada a cada teste: o fixture dos testes de
+	baseDir = filepath.Join(os.TempDir(), "agrega-e2e")
+	// Fora de baseDir, que é apagada a cada teste: o fixture dos testes de
 	// interface lê o trecho do log de cada teste e anexa quando ele falha.
 	logsDir = filepath.Join(os.TempDir(), "agrega-e2e-logs")
 )
 
-type testServer struct {
-	mu      sync.RWMutex
+// TenantHeader é como o worker do Playwright diz qual banco é o dele.
+const TenantHeader = "X-Test-Tenant"
+
+// instance é a API e o banco de um inquilino.
+type instance struct {
 	sqlDB   *sql.DB
 	handler http.Handler
+}
+
+type testServer struct {
+	mu        sync.Mutex
+	instances map[string]*instance
 }
 
 // removeAllRetry apaga a pasta tentando de novo por até 3 s: logo depois de
@@ -48,42 +62,78 @@ func removeAllRetry(dir string) error {
 	}
 }
 
-func (ts *testServer) build() error {
-	if err := removeAllRetry(dataDir); err != nil {
-		return err
+// tenantOf lê o inquilino do cabeçalho. Só dígitos passam, e no máximo dois:
+// o valor vira nome de pasta, e daí não pode ser um caminho.
+func tenantOf(r *http.Request) string {
+	raw := r.Header.Get(TenantHeader)
+	if raw == "" || len(raw) > 2 {
+		return "0"
 	}
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
-		return err
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return "0"
+		}
 	}
+	return raw
+}
 
+func dataDirOf(tenant string) string { return filepath.Join(baseDir, "t"+tenant) }
+
+// build cria (ou recria) o banco e a API de um inquilino. Quem chama segura o
+// mutex.
+func (ts *testServer) build(tenant string) (*instance, error) {
+	dataDir := dataDirOf(tenant)
+	if err := removeAllRetry(dataDir); err != nil {
+		return nil, err
+	}
 	backupsDir := filepath.Join(dataDir, "backups")
 	if err := os.MkdirAll(backupsDir, 0o755); err != nil {
-		return err
+		return nil, err
 	}
 
 	sqlDB, err := db.Open(appdir.DBPath(dataDir))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: &desktop.Fake{ChosenDir: backupsDir, SavePath: filepath.Join(dataDir, "export.txt")}})
+	srv, err := server.New(server.Deps{
+		DB:      sqlDB,
+		DataDir: dataDir,
+		Desktop: &desktop.Fake{ChosenDir: backupsDir, SavePath: filepath.Join(dataDir, "export.txt")},
+	})
 	if err != nil {
 		sqlDB.Close()
-		return err
+		return nil, err
 	}
 
-	ts.sqlDB = sqlDB
-	ts.handler = srv.Handler
-	return nil
+	inst := &instance{sqlDB: sqlDB, handler: srv.Handler}
+	ts.instances[tenant] = inst
+	return inst, nil
+}
+
+// instanceFor devolve a API do inquilino, criando na primeira vez que ele
+// aparece.
+func (ts *testServer) instanceFor(tenant string) (*instance, error) {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	if inst, ok := ts.instances[tenant]; ok {
+		return inst, nil
+	}
+	slog.Info("testserver.inquilino_novo", "tenant", tenant, "dataDir", dataDirOf(tenant))
+	return ts.build(tenant)
 }
 
 func (ts *testServer) reset(w http.ResponseWriter, r *http.Request) {
+	tenant := tenantOf(r)
+
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-
-	ts.sqlDB.Close()
-	if err := ts.build(); err != nil {
-		slog.Error("falha ao resetar o banco de teste", "error", err)
+	if inst, ok := ts.instances[tenant]; ok {
+		inst.sqlDB.Close()
+		delete(ts.instances, tenant)
+	}
+	if _, err := ts.build(tenant); err != nil {
+		slog.Error("falha ao resetar o banco de teste", "tenant", tenant, "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -100,14 +150,21 @@ func (ts *testServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ts.mu.RLock()
-	handler := ts.handler
-	ts.mu.RUnlock()
-	handler.ServeHTTP(w, r)
+	inst, err := ts.instanceFor(tenantOf(r))
+	if err != nil {
+		slog.Error("falha ao montar o banco de teste", "error", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	inst.handler.ServeHTTP(w, r)
 }
 
 // logOffset responde o arquivo de log do dia e o tamanho atual dele: o
 // fixture guarda isso antes de cada teste e lê dali em diante.
+//
+// O log é um só para todos os inquilinos (o slog é global), então com vários
+// workers o trecho anexado a um teste que falha pode trazer linhas dos
+// outros. Para depurar um caso, rode aquele arquivo com --workers=1.
 func logOffset(w http.ResponseWriter) {
 	file := filepath.Join(logsDir, logging.FileName(time.Now()))
 	var offset int64
@@ -131,12 +188,19 @@ func main() {
 	}
 	defer logCloser.Close()
 
-	ts := &testServer{}
-	if err := ts.build(); err != nil {
+	// Começa do zero: sobra de execução anterior não entra em teste nenhum.
+	if err := removeAllRetry(baseDir); err != nil {
 		log.Fatal(err)
 	}
 
-	slog.Info("testserver ouvindo", "addr", *addr, "dataDir", dataDir)
+	ts := &testServer{instances: map[string]*instance{}}
+	// O inquilino 0 nasce pronto: é ele que responde o /api/health que o
+	// Playwright espera antes de começar.
+	if _, err := ts.instanceFor("0"); err != nil {
+		log.Fatal(err)
+	}
+
+	slog.Info("testserver ouvindo", "addr", *addr, "baseDir", baseDir)
 	if err := http.ListenAndServe(*addr, ts); err != nil {
 		log.Fatal(err)
 	}

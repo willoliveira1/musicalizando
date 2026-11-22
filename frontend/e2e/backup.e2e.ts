@@ -13,7 +13,9 @@ test("escolher pasta define o diretório e esconde o alerta", async ({ page }) =
 
   await page.getByRole("button", { name: "Escolher pasta…" }).click();
 
-  await expect(page.getByText(/agrega-e2e[\\/]backups/)).toBeVisible();
+  // A pasta de teste virou agrega-e2e\t<worker>\backups: cada worker do
+  // Playwright tem a sua, para rodarem em paralelo (Etapa 28).
+  await expect(page.getByText(/agrega-e2e[\\/]t\d+[\\/]backups/)).toBeVisible();
   await expect(page.getByText("Backup não configurado — seus dados existem só neste PC.")).not.toBeVisible();
 });
 

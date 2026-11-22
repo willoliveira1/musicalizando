@@ -3,6 +3,10 @@ import fs from "node:fs";
 
 export const TEST_SERVER = "http://127.0.0.1:4010";
 
+// Como o worker diz ao testserver qual banco é o dele (Etapa 28). Tem de bater
+// com o TenantHeader do cmd/testserver.
+const TENANT_HEADER = "X-Test-Tenant";
+
 export type ServerLog = {
   // Linhas do log do testserver (inclui as da tela, source=front) desde o início do teste.
   read: () => string;
@@ -23,6 +27,14 @@ function readFrom(file: string, offset: number): string {
 }
 
 export const test = base.extend<{ resetDb: void; serverLog: ServerLog }>({
+  // Cada worker do Playwright fala com um banco só dele, pelo cabeçalho do
+  // inquilino: é o que deixa os testes rodarem em paralelo sem um pisar no
+  // banco do outro. O cabeçalho vale tanto para o que a página pede (contexto
+  // do navegador) quanto para o que o teste pede direto (request).
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
+    await use({ ...extraHTTPHeaders, [TENANT_HEADER]: String(testInfo.parallelIndex) });
+  },
+
   // Zera o banco antes de cada teste (fixture automática).
   resetDb: [
     async ({ request }, use) => {
