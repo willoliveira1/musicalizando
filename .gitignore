@@ -10,4 +10,6 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 build/ios/xcode/overlay.json
 build/ios/xcode/gen/
 build/android/overlay.json
-build/android/gen/
+build/android/gen/# Configuração local do Claude Code (não é do projeto)
+.claude
+.mcp.json
