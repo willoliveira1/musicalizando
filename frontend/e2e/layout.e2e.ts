@@ -4,7 +4,7 @@ test("navega entre as páginas pelo menu lateral", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Repertório" })).toBeVisible();
-  await expect(page.getByText(/^v\d+\.\d+\.\d+ · API ok$/)).toBeVisible();
+  await expect(page.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
 
   const pages: { label: string; hash: string; heading: string }[] = [
     { label: "Acordes", hash: "#/acordes", heading: "Acordes" },

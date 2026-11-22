@@ -7,6 +7,10 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.13.1 — 2026-11-22
+
+- O rodapé da barra lateral mostra só a versão; o "API ok" ao lado saiu.
+
 ## 1.13.0 — 2026-11-22
 
 - Com a barra lateral recolhida, é o próprio logo que a abre: o ícone de expandir saiu, e a barra estreita ficou com um ícone a menos.

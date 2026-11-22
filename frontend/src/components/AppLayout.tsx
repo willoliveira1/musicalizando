@@ -249,7 +249,7 @@ function ExpandedNav({ toggle }: { toggle: SidebarToggle }) {
       ) : (
         health.data && (
           <Text size="xs" c="dimmed">
-            v{health.data.version} · API ok
+            v{health.data.version}
           </Text>
         )
       )}
