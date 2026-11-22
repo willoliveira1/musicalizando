@@ -1,13 +1,15 @@
-import { ActionIcon, AppShell, Box, Group, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
+import { ActionIcon, AppShell, Box, Group, Image, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconPlugConnectedX,
 } from "@tabler/icons-react";
-import { useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router";
+import logo from "../assets/logo.png";
 import { useHealth } from "../api/health";
 import { useSidebarSettings, useUpdateSidebarSettings } from "../api/settings";
+import { createHoverGate } from "../lib/sidebar/hoverToggle";
 import { defaultSidebarItems, moveItem, visibleItems } from "../lib/sidebar/order";
 import { navScreens, settingsScreen } from "./navScreens";
 import { RepertoireDrawer } from "../features/workspace/RepertoireDrawer";
@@ -24,9 +26,69 @@ function useNavScreens() {
   return { items, telas };
 }
 
+// Marca os dois ícones (recolher e expandir), para o portão abaixo saber
+// quando o ponteiro está num deles.
+export const TOGGLE_MARK = "data-sidebar-toggle";
+
+// O botão de recolher/expandir age no clique e também ao passar o mouse
+// (Etapa 27). O portão vive aqui, no AppLayout, porque os dois ícones são de
+// componentes diferentes que se revezam: dentro deles o estado nasceria zerado
+// a cada troca e não valeria de nada.
+function useSidebarToggle() {
+  const { toggleSidebar } = useWorkspace();
+  const portao = useRef(createHoverGate());
+
+  useEffect(() => {
+    // Só movimento FORA dos ícones reabre o portão. Ao entrar num elemento o
+    // navegador manda "mouseover" e, logo depois, "mousemove" já dentro dele:
+    // se esse movimento contasse, ele reabriria o portão que a troca acabou de
+    // fechar e o clique seguinte faria a barra voltar ao estado anterior.
+    const andou = (event: Event) => {
+      const alvo = event.target as Element | null;
+      if (alvo?.closest?.(`[${TOGGLE_MARK}]`)) return;
+      portao.current.pointerMoved();
+    };
+    // Com o portão fechado, a barra acabou de trocar debaixo de um ponteiro
+    // parado: o que estava no lugar do ícone sumiu, e o clique que vier é o
+    // que ia nele. Ele morre aqui, em vez de cair no que ficou embaixo (numa
+    // barra recolhida, x=190 já é a lista de músicas).
+    const engolir = (event: Event) => {
+      if (portao.current.allows()) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    window.addEventListener("mousemove", andou);
+    for (const tipo of ["mousedown", "mouseup", "click"]) {
+      window.addEventListener(tipo, engolir, true);
+    }
+    return () => {
+      window.removeEventListener("mousemove", andou);
+      for (const tipo of ["mousedown", "mouseup", "click"]) {
+        window.removeEventListener(tipo, engolir, true);
+      }
+    };
+  }, []);
+
+  const trocar = () => {
+    portao.current.toggled();
+    toggleSidebar();
+  };
+
+  return {
+    onClick: trocar,
+    onMouseEnter: () => {
+      if (!portao.current.allows()) return;
+      trocar();
+    },
+  };
+}
+
+export type SidebarToggle = ReturnType<typeof useSidebarToggle>;
+
 export function AppLayout() {
   const { sidebarCollapsed, tabs } = useWorkspace();
   const hasTabs = tabs.length > 0;
+  const toggle = useSidebarToggle();
 
   return (
     <AppShell
@@ -42,7 +104,7 @@ export function AppLayout() {
       )}
 
       <AppShell.Navbar p={sidebarCollapsed ? 0 : "md"}>
-        {sidebarCollapsed ? <CollapsedNav /> : <ExpandedNav />}
+        {sidebarCollapsed ? <CollapsedNav toggle={toggle} /> : <ExpandedNav toggle={toggle} />}
       </AppShell.Navbar>
 
       <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column" }}>
@@ -85,10 +147,9 @@ function useNavItem() {
   };
 }
 
-function ExpandedNav() {
+function ExpandedNav({ toggle }: { toggle: SidebarToggle }) {
   const navItem = useNavItem();
   const health = useHealth();
-  const { toggleSidebar } = useWorkspace();
   const { items, telas } = useNavScreens();
   const salvar = useUpdateSidebarSettings();
   // Índices dentro da lista visível: quem está sendo arrastado e onde cairia.
@@ -108,10 +169,20 @@ function ExpandedNav() {
   return (
     <>
       <Group justify="space-between" wrap="nowrap" gap="xs" mb="md">
-        <Text fw={700} size="lg">
-          Agrega Músicas
-        </Text>
-        <ActionIcon variant="subtle" color="gray" aria-label="Minimizar menu" onClick={toggleSidebar}>
+        <Group gap={8} wrap="nowrap">
+          <Image src={logo} w={26} h={26} alt="" data-app-logo />
+          <Text fw={700} size="lg">
+            Agrega Músicas
+          </Text>
+        </Group>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label="Minimizar menu"
+          {...{ [TOGGLE_MARK]: "" }}
+          onClick={toggle.onClick}
+          onMouseEnter={toggle.onMouseEnter}
+        >
           <IconLayoutSidebarLeftCollapse size={18} />
         </ActionIcon>
       </Group>
@@ -201,15 +272,24 @@ function NavItemLink({
 
 // Recolhido só mostra ícones: a ordem e as escondidas valem igual, mas não se
 // arrasta aqui — o alvo é pequeno demais para valer a pena.
-function CollapsedNav() {
+function CollapsedNav({ toggle }: { toggle: SidebarToggle }) {
   const navItem = useNavItem();
   const health = useHealth();
-  const { toggleSidebar } = useWorkspace();
   const { telas } = useNavScreens();
 
   return (
     <Stack align="center" gap={6} py={14} style={{ flex: 1 }}>
-      <ActionIcon variant="light" size={36} aria-label="Expandir menu" onClick={toggleSidebar} mb={10}>
+      <Image src={logo} w={30} h={30} alt="" data-app-logo mb={4} />
+
+      <ActionIcon
+        variant="light"
+        size={36}
+        aria-label="Expandir menu"
+        {...{ [TOGGLE_MARK]: "" }}
+        onClick={toggle.onClick}
+        onMouseEnter={toggle.onMouseEnter}
+        mb={10}
+      >
         <IconLayoutSidebarLeftExpand size={20} />
       </ActionIcon>
 

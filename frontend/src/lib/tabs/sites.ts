@@ -18,6 +18,23 @@ export function openMode(provider: Provider): OpenMode {
   }
 }
 
+// Sites que proíbem ser embutidos mas não são um provider do repertório — eles
+// chegam como "other" e cairiam no "check". Deixar explícito poupa uma ida ao
+// site e, no caso do Chordify, acerta sempre: hoje o "check" só o manda para a
+// janela porque é o desafio do Cloudflare que traz o X-Frame-Options, então um
+// dia em que o site respondesse sem desafio ele iria para o iframe e o desafio
+// seguinte não teria como ser resolvido (Etapa 27).
+const windowHosts = ["chordify.net"];
+
+export function isWindowHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^(www\.|m\.)/, "");
+    return windowHosts.some((known) => host === known || host.endsWith(`.${known}`));
+  } catch {
+    return false;
+  }
+}
+
 const videoId = /^[A-Za-z0-9_-]{6,}$/;
 
 function youtubeVideoId(url: URL): string | null {
@@ -70,6 +87,7 @@ export function embedUrl(url: string, provider: Provider): string | null {
 // tratado como um site qualquer: confere antes e usa a URL original.
 export function siteTarget(url: string, provider: Provider): { mode: OpenMode; src: string } {
   const mode = openMode(provider);
+  if (mode === "check" && isWindowHost(url)) return { mode: "window", src: url };
   if (mode !== "embed") return { mode, src: url };
   const src = embedUrl(url, provider);
   return src ? { mode, src } : { mode: "check", src: url };

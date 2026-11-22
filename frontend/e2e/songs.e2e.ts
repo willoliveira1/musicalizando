@@ -528,3 +528,55 @@ test("o nome da música cabe em uma linha só", async ({ page, request }) => {
   await expect(page.getByRole("button", { name: "Cifra Club" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ultimate Guitar" })).toBeVisible();
 });
+
+test("música com a mesma grafia sem acento vira link na que já existe", async ({ page, request }) => {
+  await request.post(`${TEST_SERVER}/api/songs`, {
+    data: {
+      title: "Admirável Chip Novo",
+      artist: "Pitty",
+      status: "learning",
+      links: [{ url: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/" }],
+    },
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova música" }).click();
+
+  await page.getByLabel("Link", { exact: true }).fill("https://www.youtube.com/watch?v=abc123");
+  await page.getByLabel("Nome").fill("Admiravel Chip Novo");
+  await page.getByLabel("Artista").fill("pitty");
+  await page.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByText('Link adicionado a "Admirável Chip Novo"')).toBeVisible();
+
+  // Uma linha só, com os dois links e a grafia acentuada.
+  const row = page.locator("table tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("Admirável Chip Novo")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Cifra Club" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "YouTube" })).toBeVisible();
+});
+
+test("renomear uma música para outra que já existe é recusado", async ({ page, request }) => {
+  for (const [title, slug] of [
+    ["Admirável Chip Novo", "admiravel-chip-novo"],
+    ["Equalize", "equalize"],
+  ]) {
+    await request.post(`${TEST_SERVER}/api/songs`, {
+      data: {
+        title,
+        artist: "Pitty",
+        status: "learning",
+        links: [{ url: `https://www.cifraclub.com.br/pitty/${slug}/` }],
+      },
+    });
+  }
+
+  await page.goto("/");
+  await page.getByRole("row", { name: /Equalize/ }).getByRole("button", { name: "Editar" }).click();
+  await page.getByLabel("Nome").fill("Admiravel Chip Novo");
+  await page.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByText('Já existe "Admiravel Chip Novo" de Pitty no repertório')).toBeVisible();
+  await expect(page.locator("table tbody tr")).toHaveCount(2);
+});

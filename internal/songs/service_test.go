@@ -49,7 +49,7 @@ func TestCreateWithTwoLinks(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
 
-	song, err := svc.Create(ctx, Input{
+	song, _, err := svc.Create(ctx, Input{
 		Title:  "Wonderwall",
 		Artist: "Oasis",
 		Links: []LinkInput{
@@ -75,7 +75,7 @@ func TestUpdateReplacesLinks(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
 
-	song, err := svc.Create(ctx, Input{
+	song, _, err := svc.Create(ctx, Input{
 		Title:  "Wonderwall",
 		Artist: "Oasis",
 		Links:  []LinkInput{{URL: "https://www.cifraclub.com.br/oasis/wonderwall/"}},
@@ -107,7 +107,7 @@ func TestDeleteCascadesLinks(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
 
-	song, err := svc.Create(ctx, Input{
+	song, _, err := svc.Create(ctx, Input{
 		Title:  "Wonderwall",
 		Artist: "Oasis",
 		Links:  []LinkInput{{URL: "https://www.cifraclub.com.br/oasis/wonderwall/"}},
@@ -134,7 +134,7 @@ func TestDeleteCascadesLinks(t *testing.T) {
 
 func mustCreate(t *testing.T, svc *Service, title, artist, status string) Song {
 	t.Helper()
-	song, err := svc.Create(context.Background(), Input{
+	song, _, err := svc.Create(context.Background(), Input{
 		Title:  title,
 		Artist: artist,
 		Status: status,
@@ -213,19 +213,19 @@ func TestValidationErrors(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
 
-	_, err := svc.Create(ctx, Input{Artist: "Oasis", Links: []LinkInput{{URL: "https://example.com"}}})
+	_, _, err := svc.Create(ctx, Input{Artist: "Oasis", Links: []LinkInput{{URL: "https://example.com"}}})
 	wantFieldError(t, err, "title")
 
-	_, err = svc.Create(ctx, Input{Title: "Wonderwall", Links: []LinkInput{{URL: "https://example.com"}}})
+	_, _, err = svc.Create(ctx, Input{Title: "Wonderwall", Links: []LinkInput{{URL: "https://example.com"}}})
 	wantFieldError(t, err, "artist")
 
-	_, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis", Status: "bogus", Links: []LinkInput{{URL: "https://example.com"}}})
+	_, _, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis", Status: "bogus", Links: []LinkInput{{URL: "https://example.com"}}})
 	wantFieldError(t, err, "status")
 
-	_, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis"})
+	_, _, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis"})
 	wantFieldError(t, err, "links")
 
-	_, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis", Links: []LinkInput{{URL: "ftp://x"}}})
+	_, _, err = svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis", Links: []LinkInput{{URL: "ftp://x"}}})
 	wantFieldError(t, err, "links.0.url")
 }
 
@@ -247,7 +247,7 @@ func TestNotFound(t *testing.T) {
 
 func criar(t *testing.T, svc *Service, title, artist, status, genre string) Song {
 	t.Helper()
-	song, err := svc.Create(context.Background(), Input{
+	song, _, err := svc.Create(context.Background(), Input{
 		Title: title, Artist: artist, Status: status, Genre: genre,
 		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/" + title}},
 	})
@@ -299,7 +299,7 @@ func TestGenreNoCadastro(t *testing.T) {
 	}
 
 	// Tamanho máximo.
-	_, err = svc.Create(ctx, Input{
+	_, _, err = svc.Create(ctx, Input{
 		Title: "X", Artist: "Y", Genre: strings.Repeat("a", maxGenreLen+1),
 		Links: []LinkInput{{URL: "https://example.com"}},
 	})
@@ -381,5 +381,191 @@ func TestOrdenacaoPorCadaColuna(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+// --- Etapa 27: a mesma música não entra duas vezes ---
+
+func TestCreateJuntaMusicaEquivalente(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	primeira, juntou, err := svc.Create(ctx, Input{
+		Title: "Admirável Chip Novo", Artist: "Pitty", Status: StatusLearning,
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/"}},
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if juntou {
+		t.Fatal("a primeira música não tinha com quem se juntar")
+	}
+
+	segunda, juntou, err := svc.Create(ctx, Input{
+		Title: "Admiravel Chip Novo", Artist: "pitty",
+		Links: []LinkInput{{URL: "https://www.youtube.com/watch?v=abc123"}},
+	})
+	if err != nil {
+		t.Fatalf("Create equivalente: %v", err)
+	}
+	if !juntou {
+		t.Fatal("juntou = false, want true")
+	}
+	if segunda.ID != primeira.ID {
+		t.Fatalf("id = %d, want %d (deveria ser a mesma música)", segunda.ID, primeira.ID)
+	}
+	if len(segunda.Links) != 2 {
+		t.Fatalf("%d links, want 2", len(segunda.Links))
+	}
+	// A grafia acentuada, que já estava gravada, continua valendo.
+	if segunda.Title != "Admirável Chip Novo" {
+		t.Errorf("título = %q, want %q", segunda.Title, "Admirável Chip Novo")
+	}
+	if segunda.Status != StatusLearning {
+		t.Errorf("status = %q, want %q (o da música que já existia)", segunda.Status, StatusLearning)
+	}
+
+	todas, err := svc.List(ctx, Filter{})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(todas) != 1 {
+		t.Fatalf("%d músicas no repertório, want 1", len(todas))
+	}
+}
+
+// Pontuação também não faz música nova: "E As Frases?" e "E As Frases" são a
+// mesma, e o link repetido (com outro tom) não entra de novo.
+func TestCreateJuntaPorPontuacaoESemRepetirLink(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	if _, _, err := svc.Create(ctx, Input{
+		Title: "E As Frases?", Artist: "Bella e o Olmo da Bruxa",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/bella-e-o-olmo-da-bruxa/e-as-frases/"}},
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	song, juntou, err := svc.Create(ctx, Input{
+		Title: "E As Frases", Artist: "Bella E O Olmo Da Bruxa",
+		Links: []LinkInput{
+			{URL: "https://www.cifraclub.com.br/bella-e-o-olmo-da-bruxa/e-as-frases/?columns=true"},
+			{URL: "https://www.songsterr.com/a/wsa/bella-e-as-frases-tab-s1"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Create equivalente: %v", err)
+	}
+	if !juntou {
+		t.Fatal("juntou = false, want true")
+	}
+	if len(song.Links) != 2 {
+		t.Fatalf("%d links, want 2 (o do Cifra Club só muda o tom e não entra de novo): %+v", len(song.Links), song.Links)
+	}
+}
+
+// Passar do limite de links ao juntar é erro de validação, não uma gravação
+// pela metade.
+func TestCreateJuntarRespeitaLimiteDeLinks(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	cinco := []LinkInput{}
+	for _, slug := range []string{"a", "b", "c", "d", "e"} {
+		cinco = append(cinco, LinkInput{URL: "https://www.cifraclub.com.br/oasis/" + slug + "/"})
+	}
+	if _, _, err := svc.Create(ctx, Input{Title: "Wonderwall", Artist: "Oasis", Links: cinco}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	_, _, err := svc.Create(ctx, Input{
+		Title: "wonderwall", Artist: "oasis",
+		Links: []LinkInput{{URL: "https://www.songsterr.com/a/wsa/oasis-wonderwall-tab-s1"}},
+	})
+	wantFieldError(t, err, "links")
+}
+
+// Música de nome igual de outro artista continua sendo outra música.
+func TestCreateNaoJuntaArtistasDiferentes(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	for _, artista := range []string{"Lagum", "Fabiano Cambota"} {
+		if _, juntou, err := svc.Create(ctx, Input{
+			Title: "Oi", Artist: artista,
+			Links: []LinkInput{{URL: "https://www.cifraclub.com.br/" + artista + "/oi/"}},
+		}); err != nil || juntou {
+			t.Fatalf("Create(%s): err=%v juntou=%v", artista, err, juntou)
+		}
+	}
+
+	todas, err := svc.List(ctx, Filter{})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(todas) != 2 {
+		t.Fatalf("%d músicas, want 2", len(todas))
+	}
+}
+
+// O artista equivalente já cadastrado manda na grafia, como acontece com o
+// estilo musical: senão "blink-182" vira três artistas na ordenação.
+func TestCreateReaproveitaGrafiaDoArtista(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	if _, _, err := svc.Create(ctx, Input{
+		Title: "Always", Artist: "Blink 182",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/blink-182/always/"}},
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	song, _, err := svc.Create(ctx, Input{
+		Title: "Adam's Song", Artist: "blink-182",
+		Links: []LinkInput{{URL: "https://www.songsterr.com/a/wsa/blink-182-adams-song-tab-s1"}},
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if song.Artist != "Blink 182" {
+		t.Errorf("artista = %q, want %q", song.Artist, "Blink 182")
+	}
+}
+
+// Editar uma música para ela virar outra que já existe criaria pela edição a
+// duplicata que o cadastro evita.
+func TestUpdateConflitaComMusicaEquivalente(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+
+	primeira, _, err := svc.Create(ctx, Input{
+		Title: "Admirável Chip Novo", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/"}},
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	outra, _, err := svc.Create(ctx, Input{
+		Title: "Equalize", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/equalize/"}},
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	_, err = svc.Update(ctx, outra.ID, Input{
+		Title: "Admiravel Chip Novo", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/equalize/"}},
+	})
+	wantAppErrKind(t, err, apperr.KindConflict)
+
+	// Editar a própria música, sem mudar o nome, continua funcionando.
+	if _, err := svc.Update(ctx, primeira.ID, Input{
+		Title: "Admirável Chip Novo", Artist: "Pitty", Status: StatusLearned,
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/"}},
+	}); err != nil {
+		t.Fatalf("Update na própria música: %v", err)
 	}
 }

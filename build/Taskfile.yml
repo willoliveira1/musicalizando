@@ -197,11 +197,18 @@ tasks:
     sources:
       - "appicon.png"
       - "appicon.icon"
+      - "appicon.ico"
     generates:
       - "darwin/icons.icns"
       - "windows/icon.ico"
     cmds:
       - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico -iconcomposerinput appicon.icon -macassetdir darwin
+      # O gerador do Wails não produz o tamanho 24x24, e é ele que a barra de
+      # tarefas do Windows pede: sem o 24, o Windows encolhe o de 32 e o ícone
+      # sai diferente do resto do sistema (Etapa 27). appicon.ico tem todos os
+      # tamanhos e manda no ícone do Windows; o appicon.png continua valendo
+      # para o macOS.
+      - powershell -Command "Copy-Item appicon.ico windows/icon.ico -Force"
 
   dev:frontend:
     summary: Runs the frontend in development mode

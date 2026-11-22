@@ -1,6 +1,15 @@
 // Comando de uso único: importa uma lista de links para o repertório, com
-// status "none" (sem status). Busca nome e artista de cada link como a tela
-// faz, agrupa links da mesma música e ignora o que já está no banco.
+// status "none" (sem status). Agrupa os links da mesma música, ignora o que
+// já está no banco e deixa o serviço decidir se a música nasce ou se os links
+// entram numa que já existe.
+//
+// Cada linha do arquivo é um link, e pode trazer o nome e o artista já
+// prontos, separados por TAB:
+//
+//	https://www.cifraclub.com.br/lagum/oi/	Oi	Lagum
+//	https://www.songsterr.com/a/wsa/sum-41-fat-lip-tab-s85573
+//
+// Sem nome e artista, eles são buscados no site, como a tela faz.
 package main
 
 import (
@@ -16,20 +25,19 @@ import (
 	"agrega-musicas/internal/db"
 	"agrega-musicas/internal/linkinfo"
 	"agrega-musicas/internal/songs"
-	"agrega-musicas/internal/textnorm"
 )
 
 func main() {
-	arquivo := flag.String("file", "", "arquivo com um link por linha")
+	arquivo := flag.String("file", "", "arquivo com um link por linha (opcionalmente URL<TAB>título<TAB>artista)")
 	banco := flag.String("db", "", "caminho do data.db")
 	aplicar := flag.Bool("apply", false, "grava no banco (sem isso, só mostra o que faria)")
 	flag.Parse()
 
-	links, err := lerLinks(*arquivo)
+	linhas, err := lerEntradas(*arquivo)
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%d links no arquivo\n", len(links))
+	fmt.Printf("%d links no arquivo\n", len(linhas))
 
 	sqlDB, err := db.Open(*banco)
 	if err != nil {
@@ -45,65 +53,49 @@ func main() {
 	info := linkinfo.NewService()
 	ctx := context.Background()
 
-	type musica struct {
-		titulo, artista string
-		urls            []string
-	}
-	ordem := []string{}
-	agrupadas := map[string]*musica{}
+	var novas []entrada
 	var repetidos, semInfo int
 
-	for i, url := range links {
-		if existentes[url] {
+	for i, linha := range linhas {
+		if existentes[linkinfo.CanonicalKey(linha.URL)] {
 			repetidos++
 			continue
 		}
-		dados, err := info.FetchInfo(ctx, url)
-		if err != nil {
-			fmt.Printf("  [%d/%d] %s → erro: %v\n", i+1, len(links), url, err)
-			semInfo++
-			continue
-		}
-		titulo, artista := strings.TrimSpace(dados.Title), limparArtista(dados.Artist)
-		if titulo == "" {
-			titulo = url
-			semInfo++
-		}
-		// Agrupa pelo nome da música: o mesmo título vindo do Cifra Club e do
-		// Songsterr é a mesma música, com dois links.
-		chave := textnorm.Normalize(limparTitulo(titulo))
-		if m, ok := agrupadas[chave]; ok {
-			m.urls = append(m.urls, url)
-			// Fica com o artista mais limpo (o do Cifra Club costuma ser curto).
-			if m.artista == "" || (artista != "" && len(artista) < len(m.artista)) {
-				m.artista = artista
+
+		// Arquivo que já traz nome e artista não precisa de ida ao site.
+		if linha.Titulo == "" {
+			dados, err := info.FetchInfo(ctx, linha.URL)
+			if err != nil {
+				fmt.Printf("  [%d/%d] %s → erro: %v\n", i+1, len(linhas), linha.URL, err)
+				semInfo++
+				continue
 			}
-			if len(titulo) < len(m.titulo) {
-				m.titulo = titulo
+			linha.Titulo, linha.Artista = strings.TrimSpace(dados.Title), dados.Artist
+			if linha.Titulo == "" {
+				semInfo++
 			}
-		} else {
-			agrupadas[chave] = &musica{titulo: titulo, artista: artista, urls: []string{url}}
-			ordem = append(ordem, chave)
+			time.Sleep(250 * time.Millisecond) // sem apressar os sites
 		}
-		fmt.Printf("  [%d/%d] %s — %s\n", i+1, len(links), titulo, artista)
-		time.Sleep(250 * time.Millisecond) // sem apressar os sites
+		fmt.Printf("  [%d/%d] %s — %s\n", i+1, len(linhas), linha.Titulo, linha.Artista)
+		novas = append(novas, linha)
 	}
 
+	musicas := agrupar(novas)
+
 	fmt.Println("\n--- como vai ficar ---")
-	for _, chave := range ordem {
-		m := agrupadas[chave]
+	for _, m := range musicas {
 		fmt.Printf("%-44s %-22s %d link(s)\n", corta(m.titulo, 43), corta(m.artista, 21), len(m.urls))
 	}
-	fmt.Printf("\n%d músicas (%d links já estavam no repertório, %d sem nome automático)\n", len(ordem), repetidos, semInfo)
+	fmt.Printf("\n%d músicas (%d links já estavam no repertório, %d sem nome automático)\n",
+		len(musicas), repetidos, semInfo)
 	if !*aplicar {
 		fmt.Println("(simulação: nada foi gravado; rode com -apply)")
 		return
 	}
 
 	svc := songs.NewService(songs.NewRepository(sqlDB))
-	gravadas := 0
-	for _, chave := range ordem {
-		m := agrupadas[chave]
+	var criadas, juntadas int
+	for _, m := range musicas {
 		artista := m.artista
 		if artista == "" {
 			artista = "Desconhecido" // o app exige artista; o usuário ajusta depois
@@ -112,30 +104,20 @@ func main() {
 		for _, u := range m.urls {
 			entrada.Links = append(entrada.Links, songs.LinkInput{URL: u})
 		}
-		if _, err := svc.Create(ctx, entrada); err != nil {
+		song, juntou, err := svc.Create(ctx, entrada)
+		if err != nil {
 			fmt.Printf("  falhou: %s — %v\n", m.titulo, err)
 			continue
 		}
-		gravadas++
+		if juntou {
+			fmt.Printf("  link(s) de %q foram para %q, que já existia\n", m.titulo, song.Title)
+			juntadas++
+			continue
+		}
+		criadas++
 	}
-	fmt.Printf("%d músicas gravadas com status \"Sem status\"\n", gravadas)
-}
-
-// O Songsterr põe o instrumento no artista: "The Maine - Gtr. 2 - Overdriven
-// Guitar". Fica só o que vem antes do primeiro travessão.
-func limparArtista(artista string) string {
-	limpo, _, _ := strings.Cut(strings.TrimSpace(artista), " - ")
-	return strings.TrimSpace(limpo)
-}
-
-// Títulos do Songsterr trazem "Solo", "Bass" e afins no fim; para agrupar, o
-// que importa é o nome da música.
-func limparTitulo(titulo string) string {
-	corte := strings.TrimSpace(titulo)
-	for _, sufixo := range []string{" Solo", " Bass", " (Acoustic)", " Acoustic"} {
-		corte = strings.TrimSuffix(corte, sufixo)
-	}
-	return corte
+	fmt.Printf("%d músicas novas com status \"Sem status\"; %d grupos entraram em música já cadastrada\n",
+		criadas, juntadas)
 }
 
 func corta(texto string, tamanho int) string {
@@ -145,24 +127,38 @@ func corta(texto string, tamanho int) string {
 	return string([]rune(texto)[:tamanho-1]) + "…"
 }
 
-func lerLinks(caminho string) ([]string, error) {
+// lerEntradas aceita "URL", "URL<TAB>título" e "URL<TAB>título<TAB>artista",
+// descartando linhas repetidas pela identidade do link.
+func lerEntradas(caminho string) ([]entrada, error) {
 	conteudo, err := os.ReadFile(caminho)
 	if err != nil {
 		return nil, err
 	}
+
 	vistos := map[string]bool{}
-	var links []string
+	var linhas []entrada
 	for _, linha := range strings.Split(string(conteudo), "\n") {
-		linha = strings.TrimSpace(linha)
-		if !strings.HasPrefix(linha, "http") || vistos[linha] {
+		campos := strings.Split(strings.TrimSpace(linha), "\t")
+		url := strings.TrimSpace(campos[0])
+		if !strings.HasPrefix(url, "http") || vistos[linkinfo.CanonicalKey(url)] {
 			continue
 		}
-		vistos[linha] = true
-		links = append(links, linha)
+		vistos[linkinfo.CanonicalKey(url)] = true
+
+		e := entrada{URL: url}
+		if len(campos) > 1 {
+			e.Titulo = strings.TrimSpace(campos[1])
+		}
+		if len(campos) > 2 {
+			e.Artista = strings.TrimSpace(campos[2])
+		}
+		linhas = append(linhas, e)
 	}
-	return links, nil
+	return linhas, nil
 }
 
+// urlsExistentes devolve a identidade dos links já cadastrados — não o texto
+// deles: ".../contramao/?columns=true" e ".../contramao/" são o mesmo link.
 func urlsExistentes(sqlDB *sql.DB) (map[string]bool, error) {
 	rows, err := sqlDB.Query(`SELECT url FROM song_links`)
 	if err != nil {
@@ -176,7 +172,7 @@ func urlsExistentes(sqlDB *sql.DB) (map[string]bool, error) {
 		if err := rows.Scan(&url); err != nil {
 			return nil, err
 		}
-		urls[url] = true
+		urls[linkinfo.CanonicalKey(url)] = true
 	}
 	return urls, rows.Err()
 }

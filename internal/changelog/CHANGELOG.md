@@ -7,6 +7,16 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.10.0 — 2026-11-21
+
+- A mesma música deixa de entrar duas vezes por causa de acento ou pontuação: cadastrar "Admiravel Chip Novo" quando já existe "Admirável Chip Novo" do mesmo artista acrescenta o link na que já está lá.
+- O mesmo vale para o artista: "blink-182", "Blink 182" e "Blink-182" passam a ser um só, com uma grafia só na lista.
+- As músicas que já estavam repetidas no seu repertório foram juntadas, ficando com a grafia acentuada, todos os links e o status mais avançado.
+- Passar o mouse no ícone da barra lateral já recolhe e expande, sem precisar clicar.
+- Logo novo no ícone do app e na barra lateral.
+- O Chordify passou a abrir numa janela própria sem nenhum remendo do app por cima, que era o que podia atrapalhar a verificação "não sou um robô".
+- Cada remendo do app (cookies do Cifra Club, popups do Songsterr) só entra no site a que ele serve; os demais sites ficam intocados.
+
 ## 1.9.0 — 2026-10-03
 
 - No Songsterr, o aviso que para a música para vender o Plus é dispensado sozinho: o app clica em "continuar com pausas de sincronização" por você.

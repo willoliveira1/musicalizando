@@ -102,3 +102,50 @@ test("com toda a API fora do ar, o layout abre com o menu completo", async ({ pa
   await expect(page.getByRole("button", { name: "Minimizar menu" })).toBeVisible();
   await expect(page.getByText("API offline")).toBeVisible();
 });
+
+test("passar o mouse no ícone recolhe e expande a barra lateral", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Minimizar menu" }).hover();
+  await expect(page.getByRole("button", { name: "Expandir menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Minimizar menu" })).toHaveCount(0);
+
+  // Tirar o ponteiro de onde o ícone estava é o que um mouse de verdade faz
+  // ao ir de um ícone para o outro — e é o que rearma o passar do mouse.
+  await page.mouse.move(600, 400);
+
+  await page.getByRole("button", { name: "Expandir menu" }).hover();
+  await expect(page.getByRole("button", { name: "Minimizar menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expandir menu" })).toHaveCount(0);
+});
+
+// A barra troca de largura debaixo do ponteiro: sem o ponteiro sair dali, nem
+// o "mouse entrou" do ícone que nasceu no lugar nem o clique que vem logo
+// depois podem desfazer a troca.
+test("ponteiro parado não fica alternando a barra lateral sozinho", async ({ page }) => {
+  await page.goto("/");
+
+  const icone = page.getByRole("button", { name: "Minimizar menu" });
+  const caixa = await icone.boundingBox();
+  await icone.hover();
+  await expect(page.getByRole("button", { name: "Expandir menu" })).toBeVisible();
+
+  // Clica exatamente onde o ícone estava, sem mexer o ponteiro de lugar.
+  await page.mouse.click(caixa!.x + caixa!.width / 2, caixa!.y + caixa!.height / 2);
+
+  await expect(page.getByRole("button", { name: "Expandir menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Minimizar menu" })).toHaveCount(0);
+});
+
+// O logo é decorativo (alt vazio): o nome do app já está escrito ao lado na
+// barra aberta, e na recolhida cada ícone tem o seu tooltip. Com nome
+// acessível ele entraria em buscas por imagem de outras telas — foi o que
+// aconteceu com o diagrama do acorde "C".
+test("o logo aparece na barra lateral aberta e recolhida", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.locator("[data-app-logo]")).toBeVisible();
+
+  await page.getByRole("button", { name: "Minimizar menu" }).click();
+  await expect(page.locator("[data-app-logo]")).toBeVisible();
+});

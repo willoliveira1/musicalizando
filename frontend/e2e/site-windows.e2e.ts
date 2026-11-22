@@ -122,3 +122,27 @@ test("Abrir no navegador manda a aba ativa para o navegador padrão", async ({ p
   ]);
   expect(openRequest.postDataJSON()).toEqual({ url: UG });
 });
+
+// Chordify faz verificação "não sou um robô", que só passa numa página de
+// verdade — nunca dentro de um iframe. Ele vai para a janela colada por estar
+// na lista do app, sem depender da ida ao site para conferir cabeçalhos
+// (Etapa 27).
+test("Chordify abre na janela colada sem precisar conferir o site", async ({ page, request }) => {
+  const CHORDIFY = "https://chordify.net/chords/play-the-fool-future-mondays-topic";
+  await createSong(request, "Play The Fool", [CHORDIFY]);
+
+  let conferiu = false;
+  await page.route("**/api/link-info/embeddable**", (route) => {
+    conferiu = true;
+    return route.fulfill({ json: { embeddable: true, checked: true, reason: "" } });
+  });
+
+  await page.goto("/");
+  const sync = lastSync(page, (s) => s.visible !== "");
+  await openLinkOf(page, "Play The Fool", "Link");
+
+  const state = await sync;
+  expect(state.visible).toBe(CHORDIFY);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(conferiu).toBe(false);
+});

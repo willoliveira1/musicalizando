@@ -60,10 +60,17 @@ function useInvalidateSongs() {
   return () => queryClient.invalidateQueries({ queryKey: ["songs"] });
 }
 
+// merged = os links entraram numa música que já existia, em vez de uma música
+// nova ter nascido (Etapa 27). Quem decide é o backend, pelo status.
+export type CreateSongResult = { song: Song; merged: boolean };
+
 export function useCreateSong() {
   const invalidate = useInvalidateSongs();
-  return useMutation({
-    mutationFn: (input: SongInput) => api.post<Song>("/songs", input),
+  return useMutation<CreateSongResult, unknown, SongInput>({
+    mutationFn: async (input: SongInput) => {
+      const { data, status } = await api.postWithStatus<Song>("/songs", input);
+      return { song: data, merged: status === 200 };
+    },
     onSuccess: invalidate,
   });
 }

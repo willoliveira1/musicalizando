@@ -24,7 +24,14 @@ function logFailure(method: string, path: string, status: number, code: string) 
   log.error("api.failed", { method, path, status, code });
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// Alguns endpoints dizem pelo status o que fizeram: POST /songs responde 201
+// quando a música nasceu e 200 quando os links entraram numa que já existia
+// (Etapa 27). Para esses, o status vem junto com o corpo.
+export async function requestWithStatus<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ data: T; status: number }> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -38,7 +45,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
 
   if (res.status === 204) {
-    return undefined as T;
+    return { data: undefined as T, status: res.status };
   }
 
   let data: unknown;
@@ -56,12 +63,17 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     throw new ApiError(res.status, errorBody.error.code, errorBody.error.message, errorBody.error.fields);
   }
 
-  return data as T;
+  return { data: data as T, status: res.status };
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await requestWithStatus<T>(method, path, body)).data;
 }
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  postWithStatus: <T>(path: string, body?: unknown) => requestWithStatus<T>("POST", path, body),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   del: (path: string) => request<void>("DELETE", path),

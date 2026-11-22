@@ -3,6 +3,7 @@ import { useDevtools } from "../../api/webview";
 import { DevtoolsConnection } from "../../lib/devtools/session";
 import { cookiePatchSource, isCifraClubUrl, type CifraClubVersion } from "../../lib/sites/cookiePatch";
 import { darkOverlaySource } from "../../lib/sites/darkOverlay";
+import { needsMetricsOverride, patchesFor } from "../../lib/sites/patches";
 import { emulatedMediaParams, isAppTarget, isPageTarget, type DarkTheme } from "../../lib/sites/darkTheme";
 import { songsterrPatchSource } from "../../lib/sites/songsterrPatch";
 import { zoomFor, type SiteZoomMap } from "../../lib/sites/zoom";
@@ -10,12 +11,17 @@ import { log } from "../../log";
 
 // Uma sessão anexada: a tela do app (que cobre os iframes das abas) ou a
 // janela colada de um site que proíbe ser embutido.
+// Um script instalado na página: o identificador que o navegador deu e o
+// texto que foi instalado. Guardar o texto é o que permite saber que nada
+// mudou e não mexer à toa (ver reinstall).
+type Installed = { id: string; source: string };
+
 type Session = {
   sessionId: string;
   url: string;
-  cookies?: string; // identificador do script de cookies instalado
-  overlay?: string; // identificador do script que escurece
-  songsterr?: string; // identificador do script que dispensa os popups do Songsterr
+  cookies?: Installed; // remendo de cookies do Cifra Club
+  overlay?: Installed; // escurecer por cima
+  songsterr?: Installed; // dispensar os popups do Songsterr
 };
 
 export type ChannelState = {
@@ -71,7 +77,9 @@ class SiteChannel {
       const session = this.sessions.get(info.targetId);
       if (!session || !info.url || session.url === info.url) return;
       session.url = info.url;
-      void this.applyZoomToWindows();
+      // Agora dá para saber que site é: os remendos que não servem para ele
+      // saem (Etapa 27), e o zoom passa a ser o do domínio certo (Etapa 24).
+      void this.applyTo(session);
     });
 
     conn.on("Target.detachedFromTarget", (message) => {
@@ -159,11 +167,22 @@ class SiteChannel {
   async applyZoomToWindows(): Promise<void> {
     const conn = this.conn;
     const area = this.area();
-    const janelas = [...this.sessions.values()].filter((s) => !isAppTarget(s.url));
+    // Só as janelas coladas, e só depois de se saber que site é cada uma: sem
+    // a URL não há zoom que valha, e mandar emulação para um alvo que ainda
+    // não navegou é mexer na tela do app sem querer (ela também nasce sem URL).
+    const janelas = [...this.sessions.values()].filter((s) => /^https?:\/\//i.test(s.url) && !isAppTarget(s.url));
     if (!conn || !area) return;
 
     for (const session of janelas) {
       const zoom = zoomFor(this.state.zoom, session.url);
+      // Em 100% a janela fica com as medidas de verdade (Etapa 27): emular à
+      // toa desencontra window.outerWidth e o devicePixelRatio do tamanho real
+      // e atrapalha quem verifica se há uma pessoa do outro lado.
+      if (!needsMetricsOverride(zoom)) {
+        await conn.send("Emulation.clearDeviceMetricsOverride", {}, session.sessionId);
+        log.info("site.zoom_applied", { url: session.url, zoom, emulado: false });
+        continue;
+      }
       await conn.send(
         "Emulation.setDeviceMetricsOverride",
         {
@@ -174,7 +193,7 @@ class SiteChannel {
         },
         session.sessionId,
       );
-      log.info("site.zoom_applied", { url: session.url, zoom });
+      log.info("site.zoom_applied", { url: session.url, zoom, emulado: true });
     }
   }
 
@@ -184,36 +203,64 @@ class SiteChannel {
     // Sem Page.enable a sessão não aceita instalar script na página nova.
     await conn.send("Page.enable", {}, session.sessionId);
 
-    session.cookies = await this.reinstall(session, session.cookies, cookiePatchSource(this.state.version));
-    await conn.send("Emulation.setEmulatedMedia", emulatedMediaParams(this.state.theme), session.sessionId);
-    session.overlay = await this.reinstall(
+    // Cada remendo só entra na página que ele atende (Etapa 27). Antes os três
+    // entravam em toda página, e num site que verifica se há uma pessoa do
+    // outro lado isso é interferência que não traz nada em troca.
+    const remendos = patchesFor(session.url, this.state.theme);
+
+    session.cookies = await this.reinstall(
       session,
-      session.overlay,
-      this.state.theme === "on" ? darkOverlaySource() : null,
+      session.cookies,
+      remendos.cookies ? cookiePatchSource(this.state.version) : null,
     );
-    // Os popups do Songsterr (Etapa 26) não dependem de preferência nenhuma:
-    // o script é sempre instalado e só age no site dele.
-    session.songsterr = await this.reinstall(session, session.songsterr, songsterrPatchSource());
+    await conn.send("Emulation.setEmulatedMedia", emulatedMediaParams(this.state.theme), session.sessionId);
+    session.overlay = await this.reinstall(session, session.overlay, remendos.overlay ? darkOverlaySource() : null);
+    session.songsterr = await this.reinstall(
+      session,
+      session.songsterr,
+      remendos.songsterr ? songsterrPatchSource() : null,
+    );
     await this.applyZoomToWindows();
   }
 
   // reinstall tira o script anterior e instala o novo (null = só tirar).
-  private async reinstall(session: Session, current: string | undefined, source: string | null) {
+  //
+  // Quando o que está instalado já é exatamente o que deveria estar, não mexe:
+  // tirar e pôr de volta na hora errada deixa a página nascer sem o script. Foi
+  // o que aconteceu quando a reavaliação passou a rodar também ao descobrir a
+  // URL da janela (Etapa 27) — o remendo do Songsterr parou de agir, porque a
+  // troca caía no meio da primeira carga da página.
+  private async reinstall(
+    session: Session,
+    current: Installed | undefined,
+    source: string | null,
+  ): Promise<Installed | undefined> {
     const conn = this.conn;
-    if (!conn) return undefined;
+    if (!conn) return current;
+    if ((current?.source ?? null) === source) return current;
+
     if (current) {
-      await conn.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: current }, session.sessionId);
+      await conn.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: current.id }, session.sessionId);
     }
     if (source === null) return undefined;
     const instalado = await conn.send("Page.addScriptToEvaluateOnNewDocument", { source }, session.sessionId);
-    return instalado.result?.identifier;
+    const id = instalado.result?.identifier;
+    return id ? { id, source } : undefined;
   }
 
   private logInstalado() {
     const alvos = this.sessions.size;
     const semScript = [...this.sessions.values()].filter((s) => !s.cookies).length;
-    log.info("site_cookies.installed", { version: this.state.version, ok: semScript === 0, targets: alvos });
-    log.info("site_theme.applied", { theme: this.state.theme, targets: alvos, overlay: this.state.theme === "on" });
+    log.info("site_cookies.installed", {
+      version: this.state.version,
+      ok: semScript === 0,
+      targets: alvos,
+    });
+    log.info("site_theme.applied", {
+      theme: this.state.theme,
+      targets: alvos,
+      overlay: this.state.theme === "on",
+    });
   }
 }
 
@@ -230,8 +277,12 @@ export function useSiteChannel(state: ChannelState, reloadSites: (matches: (url:
       if (devtools.isSuccess) {
         // Navegador comum dos testes de interface: a tela funciona igual, só
         // sem cookies nos sites e sem tema escuro.
-        log.warn("site_cookies.unavailable", { reason: "sem canal do navegador" });
-        log.warn("site_theme.unavailable", { reason: "sem canal do navegador" });
+        log.warn("site_cookies.unavailable", {
+          reason: "sem canal do navegador",
+        });
+        log.warn("site_theme.unavailable", {
+          reason: "sem canal do navegador",
+        });
       }
       return;
     }

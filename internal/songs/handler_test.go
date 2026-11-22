@@ -219,3 +219,76 @@ func TestHandlerGenres(t *testing.T) {
 		t.Errorf("id inexistente: status %d", rec.Code)
 	}
 }
+
+// Etapa 27: cadastrar uma música equivalente a uma que já existe não cria
+// outra — responde 200 com a música que recebeu os links, e é por esse 200
+// que a tela sabe avisar "link adicionado" em vez de "música cadastrada".
+func TestHandlerCreate200AoJuntar(t *testing.T) {
+	h := newTestHandler(t)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	rec := doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title:  "Admirável Chip Novo",
+		Artist: "Pitty",
+		Links:  []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/"}},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body=%s", rec.Code, rec.Body.String())
+	}
+
+	rec = doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title:  "Admiravel Chip Novo",
+		Artist: "Pitty",
+		Links:  []LinkInput{{URL: "https://www.youtube.com/watch?v=abc123"}},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body=%s", rec.Code, rec.Body.String())
+	}
+
+	var song Song
+	if err := json.Unmarshal(rec.Body.Bytes(), &song); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if song.Title != "Admirável Chip Novo" || len(song.Links) != 2 {
+		t.Fatalf("song = %+v, want a acentuada com 2 links", song)
+	}
+
+	rec = doRequest(t, mux, http.MethodGet, "/api/songs", nil)
+	var lista struct {
+		Items []Song `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &lista); err != nil {
+		t.Fatalf("unmarshal lista: %v", err)
+	}
+	if len(lista.Items) != 1 {
+		t.Fatalf("%d músicas na lista, want 1", len(lista.Items))
+	}
+}
+
+func TestHandlerUpdate409(t *testing.T) {
+	h := newTestHandler(t)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title: "Admirável Chip Novo", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/admiravel-chip-novo/"}},
+	})
+	rec := doRequest(t, mux, http.MethodPost, "/api/songs", Input{
+		Title: "Equalize", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/equalize/"}},
+	})
+	var outra Song
+	if err := json.Unmarshal(rec.Body.Bytes(), &outra); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	rec = doRequest(t, mux, http.MethodPut, "/api/songs/"+strconv.FormatInt(outra.ID, 10), Input{
+		Title: "Admiravel Chip Novo", Artist: "Pitty",
+		Links: []LinkInput{{URL: "https://www.cifraclub.com.br/pitty/equalize/"}},
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409, body=%s", rec.Code, rec.Body.String())
+	}
+}

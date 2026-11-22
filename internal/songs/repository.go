@@ -325,3 +325,100 @@ func (r *Repository) UpdateStatus(ctx context.Context, id int64, status string) 
 	}
 	return nil
 }
+
+// identity é o par título/artista de uma música. A equivalência entre
+// grafias (acento, caixa, pontuação) é decidida em Go, com textnorm.Key: o
+// SQLite não sabe tirar acento, e o repertório tem dezenas de linhas, não
+// milhares.
+type identity struct {
+	ID     int64
+	Title  string
+	Artist string
+}
+
+// Identities lista título e artista de todas as músicas, para o serviço achar
+// a equivalente de uma música que está entrando.
+func (r *Repository) Identities(ctx context.Context) ([]identity, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT id, title, artist FROM songs ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []identity{}
+	for rows.Next() {
+		var it identity
+		if err := rows.Scan(&it.ID, &it.Title, &it.Artist); err != nil {
+			return nil, err
+		}
+		list = append(list, it)
+	}
+	return list, rows.Err()
+}
+
+// AppendLinks acrescenta links no fim dos que a música já tem, sem mexer no
+// resto. Devolve sql.ErrNoRows se a música não existir.
+func (r *Repository) AppendLinks(ctx context.Context, id int64, links []linkRow) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE songs SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?
+	`, id)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+
+	var next int64
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COALESCE(MAX(position) + 1, 0) FROM song_links WHERE song_id = ?", id,
+	).Scan(&next); err != nil {
+		return err
+	}
+
+	stmt, err := tx.PrepareContext(ctx,
+		"INSERT INTO song_links (song_id, url, provider, position) VALUES (?, ?, ?, ?)")
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for i, l := range links {
+		if _, err := stmt.ExecContext(ctx, id, l.URL, l.Provider, next+int64(i)); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
+// Artists lista os artistas já cadastrados, sem repetir, para a grafia de um
+// artista equivalente que já existe mandar na do que está entrando.
+func (r *Repository) Artists(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT artist FROM songs WHERE artist <> '' ORDER BY artist COLLATE NOCASE
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	artists := []string{}
+	for rows.Next() {
+		var artist string
+		if err := rows.Scan(&artist); err != nil {
+			return nil, err
+		}
+		artists = append(artists, artist)
+	}
+	return artists, rows.Err()
+}

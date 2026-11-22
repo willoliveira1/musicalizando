@@ -94,17 +94,87 @@ func (s *Service) Get(ctx context.Context, id int64) (Song, error) {
 	return song, nil
 }
 
-func (s *Service) Create(ctx context.Context, in Input) (Song, error) {
+// Create cadastra a música. Quando já existe uma equivalente — mesmo título e
+// mesmo artista ignorando acento, caixa e pontuação —, os links novos entram
+// nela em vez de nascer uma segunda "Admirável Chip Novo" da Pitty (Etapa 27).
+// merged diz qual dos dois aconteceu, para a tela avisar o que foi feito.
+func (s *Service) Create(ctx context.Context, in Input) (Song, bool, error) {
 	row, links, err := s.prepare(ctx, in)
 	if err != nil {
-		return Song{}, err
+		return Song{}, false, err
+	}
+
+	equivalente, achou, err := s.findEquivalent(ctx, row.Title, row.Artist, 0)
+	if err != nil {
+		return Song{}, false, err
+	}
+	if achou {
+		song, err := s.addLinks(ctx, equivalente, links)
+		return song, true, err
 	}
 
 	id, err := s.repo.Create(ctx, row, links)
 	if err != nil {
+		return Song{}, false, err
+	}
+	song, err := s.Get(ctx, id)
+	return song, false, err
+}
+
+// addLinks acrescenta na música id os links que ela ainda não tem (o mesmo
+// endereço com outro tom ou outra formatação não entra duas vezes).
+func (s *Service) addLinks(ctx context.Context, id int64, links []linkRow) (Song, error) {
+	song, err := s.Get(ctx, id)
+	if err != nil {
+		return Song{}, err
+	}
+
+	jaTem := map[string]bool{}
+	for _, l := range song.Links {
+		jaTem[linkinfo.CanonicalKey(l.URL)] = true
+	}
+	novos := []linkRow{}
+	for _, l := range links {
+		chave := linkinfo.CanonicalKey(l.URL)
+		if jaTem[chave] {
+			continue
+		}
+		jaTem[chave] = true
+		novos = append(novos, l)
+	}
+
+	if len(novos) == 0 {
+		return song, nil
+	}
+	if len(song.Links)+len(novos) > maxLinks {
+		return Song{}, apperr.Validation(map[string]string{
+			"links": fmt.Sprintf("%q já tem %d links; o limite é %d", song.Title, len(song.Links), maxLinks),
+		})
+	}
+	if err := s.repo.AppendLinks(ctx, id, novos); err != nil {
 		return Song{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+// findEquivalent acha a música já cadastrada com o mesmo título e o mesmo
+// artista pela chave de identidade (sem acento, sem caixa, sem pontuação).
+// skip fica de fora: na edição, a própria música não conta como duplicata.
+func (s *Service) findEquivalent(ctx context.Context, title, artist string, skip int64) (int64, bool, error) {
+	cadastradas, err := s.repo.Identities(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+	titleKey, artistKey := textnorm.Key(title), textnorm.Key(artist)
+	for _, c := range cadastradas {
+		if c.ID == skip {
+			continue
+		}
+		if textnorm.Key(c.Title) == titleKey && textnorm.Key(c.Artist) == artistKey {
+			return c.ID, true, nil
+		}
+	}
+	return 0, false, nil
 }
 
 // prepare valida a entrada e monta a linha pronta para gravar.
@@ -114,11 +184,38 @@ func (s *Service) prepare(ctx context.Context, in Input) (fields, []linkRow, err
 		return fields{}, nil, err
 	}
 	// O estilo precisa do banco: um estilo equivalente já cadastrado manda na
-	// grafia ("rock" vira o "Rock" que já existe).
+	// grafia ("rock" vira o "Rock" que já existe). O artista segue a mesma
+	// regra desde a Etapa 27.
 	if row.Genre, err = s.normalizeGenre(ctx, row.Genre); err != nil {
 		return fields{}, nil, err
 	}
+	if row.Artist, err = s.normalizeArtist(ctx, row.Artist); err != nil {
+		return fields{}, nil, err
+	}
+	// A grafia do artista pode ter mudado acima, e é ela que vai para a busca.
+	row.SearchText = textnorm.Normalize(row.Title + " " + row.Artist)
 	return row, links, nil
+}
+
+// normalizeArtist reaproveita a grafia de um artista equivalente que já
+// exista ("blink-182" vira o "Blink 182" que já está no repertório), nos
+// moldes do que normalizeGenre faz com o estilo: sem isso o mesmo artista
+// vira três na ordenação por artista.
+func (s *Service) normalizeArtist(ctx context.Context, artist string) (string, error) {
+	if artist == "" {
+		return "", nil
+	}
+	cadastrados, err := s.repo.Artists(ctx)
+	if err != nil {
+		return "", err
+	}
+	wanted := textnorm.Key(artist)
+	for _, c := range cadastrados {
+		if textnorm.Key(c) == wanted {
+			return c, nil
+		}
+	}
+	return artist, nil
 }
 
 // UpdateStatus troca só o status, sem mexer no resto da música.
@@ -139,6 +236,14 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (Song, error) 
 	row, links, err := s.prepare(ctx, in)
 	if err != nil {
 		return Song{}, err
+	}
+
+	// Editar para bater com outra música criaria pela edição a duplicata que o
+	// cadastro passou a evitar (Etapa 27): o caminho é juntar as duas à mão.
+	if _, achou, err := s.findEquivalent(ctx, row.Title, row.Artist, id); err != nil {
+		return Song{}, err
+	} else if achou {
+		return Song{}, apperr.Conflict(fmt.Sprintf("Já existe %q de %s no repertório", row.Title, row.Artist))
 	}
 
 	if err := s.repo.Update(ctx, id, row, links); err != nil {

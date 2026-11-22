@@ -24,7 +24,7 @@ import {
   type SongInput,
   type SongStatus,
 } from "../../api/songs";
-import { notifySuccess } from "../../components/notify";
+import { notifyErrorMessage, notifySuccess } from "../../components/notify";
 import { fallbackStatusOrder, statusLabels } from "./labels";
 import { applyLinkInfo, isHttpUrl, mapSongErrors, type SongFormErrors } from "./songForm";
 
@@ -112,20 +112,38 @@ export function SongFormModal({ opened, song, onClose }: SongFormModalProps) {
       links: links.filter((url) => url.trim() !== "").map((url) => ({ url })),
     };
 
-    const onSuccess = () => {
-      notifySuccess("Música salva");
-      onClose();
-    };
     const onError = (error: unknown) => {
-      if (error instanceof ApiError) {
-        setErrors(mapSongErrors(error.fields));
+      if (!(error instanceof ApiError)) return;
+      setErrors(mapSongErrors(error.fields));
+      // Erro sem campo (o 409 de música equivalente, por exemplo) não tem
+      // onde aparecer no formulário: vai para o aviso.
+      if (!error.fields) {
+        notifyErrorMessage(error.message);
       }
     };
 
     if (song) {
-      updateSong.mutate({ id: song.id, input }, { onSuccess, onError });
+      updateSong.mutate(
+        { id: song.id, input },
+        {
+          onSuccess: () => {
+            notifySuccess("Música salva");
+            onClose();
+          },
+          onError,
+        },
+      );
     } else {
-      createSong.mutate(input, { onSuccess, onError });
+      createSong.mutate(input, {
+        onSuccess: ({ song: salva, merged }) => {
+          // Juntou com uma música que já existia (mesmo nome e artista, só com
+          // outra acentuação ou pontuação): dizer isso é melhor do que
+          // "Música salva" e o usuário não achar a linha nova na lista.
+          notifySuccess(merged ? `Link adicionado a "${salva.title}"` : "Música salva");
+          onClose();
+        },
+        onError,
+      });
     }
   }
 

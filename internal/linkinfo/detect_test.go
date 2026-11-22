@@ -25,3 +25,54 @@ func TestDetectProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalKey(t *testing.T) {
+	// Cada grupo são endereços que abrem a mesma página.
+	grupos := [][]string{
+		{
+			"https://www.cifraclub.com.br/gustavo-mioto/contramao/",
+			"https://www.cifraclub.com.br/gustavo-mioto/contramao",
+			"https://cifraclub.com.br/gustavo-mioto/contramao/",
+			"https://m.cifraclub.com.br/gustavo-mioto/contramao/",
+			"https://www.cifraclub.com.br/gustavo-mioto/contramao/?columns=true",
+			"https://www.cifraclub.com.br/gustavo-mioto/contramao/?columns=true#columns=true",
+			"https://www.cifraclub.com.br/gustavo-mioto/contramao/?key=A&tuning=default&songbookId=12345678",
+		},
+		{
+			"https://www.youtube.com/watch?v=abc123",
+			"https://youtube.com/watch?v=abc123#t=10",
+			"https://www.youtube.com/watch?v=abc123&utm_source=x",
+		},
+	}
+
+	for _, grupo := range grupos {
+		want := CanonicalKey(grupo[0])
+		for _, url := range grupo[1:] {
+			if got := CanonicalKey(url); got != want {
+				t.Errorf("CanonicalKey(%q) = %q, want %q", url, got, want)
+			}
+		}
+	}
+}
+
+// O parâmetro que diz qual é o vídeo não pode ser tratado como ruído: sem
+// ele, todo link do YouTube viraria a mesma música.
+func TestCanonicalKeySeparaPaginasDiferentes(t *testing.T) {
+	diferentes := [][2]string{
+		{"https://www.youtube.com/watch?v=abc123", "https://www.youtube.com/watch?v=xyz789"},
+		{
+			"https://www.cifraclub.com.br/artista-um/cancao-um/wgzhm.html",
+			"https://www.cifraclub.com.br/artista-um/cancao-um/whpgp.html",
+		},
+		{
+			"https://www.cifraclub.com.br/artista-dois/cancao-dois/",
+			"https://www.cifraclub.com.br/artista-dois/cancao-tres/",
+		},
+	}
+
+	for _, par := range diferentes {
+		if CanonicalKey(par[0]) == CanonicalKey(par[1]) {
+			t.Errorf("CanonicalKey(%q) == CanonicalKey(%q), deveriam ser diferentes", par[0], par[1])
+		}
+	}
+}

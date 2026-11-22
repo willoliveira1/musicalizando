@@ -44,9 +44,15 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		api.WriteError(w, r, err)
 		return
 	}
-	song, err := h.svc.Create(r.Context(), in)
+	song, merged, err := h.svc.Create(r.Context(), in)
 	if err != nil {
 		api.WriteError(w, r, err)
+		return
+	}
+	// 200 quando os links entraram numa música que já existia, 201 quando a
+	// música nasceu agora: é por aí que a tela escolhe o que avisar.
+	if merged {
+		api.WriteJSON(w, http.StatusOK, song)
 		return
 	}
 	api.WriteJSON(w, http.StatusCreated, song)
