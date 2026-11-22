@@ -180,7 +180,7 @@ function DrawerList({
                 />
               </Tooltip>
             </Group>
-            <Text size="xs" c="dimmed" truncate="end">
+            <Text size="sm" c="gray.5" truncate="end">
               {song.artist}
             </Text>
             <Group gap={6} mt={2}>
