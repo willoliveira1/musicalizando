@@ -1,4 +1,4 @@
-import { Accordion, Anchor, Button, Card, Code, Group, List, Stack, Text, Title } from "@mantine/core";
+import { Accordion, Button, Card, Code, Group, List, Stack, Text, Title } from "@mantine/core";
 import { IconFolderOpen } from "@tabler/icons-react";
 import { useChangelog, type Release } from "../../api/changelog";
 import { useHealth } from "../../api/health";
@@ -66,18 +66,6 @@ function Mudancas({ release, mostrarVersao }: { release: Release; mostrarVersao?
   );
 }
 
-// Créditos dos dados e bibliotecas usados no app.
-const CREDITS = [
-  { name: "chords-db", detail: "dicionário de acordes (MIT)", url: "https://github.com/tombatossals/chords-db" },
-  {
-    name: "FluidR3_GM",
-    detail: "som do violão (CC BY 3.0, via gleitz/midi-js-soundfonts)",
-    url: "https://github.com/gleitz/midi-js-soundfonts",
-  },
-  { name: "Wails", detail: "janela do aplicativo (MIT)", url: "https://wails.io" },
-  { name: "Mantine", detail: "componentes da interface (MIT)", url: "https://mantine.dev" },
-];
-
 export function AboutCard() {
   const health = useHealth();
 
@@ -114,20 +102,6 @@ export function AboutCard() {
         </QueryState>
 
         <Novidades />
-
-        <Stack gap={4}>
-          <Text size="sm" fw={500}>
-            Créditos
-          </Text>
-          {CREDITS.map((credit) => (
-            <Text key={credit.name} size="xs" c="dimmed">
-              <Anchor href={credit.url} size="xs" onClick={(e) => e.preventDefault()}>
-                {credit.name}
-              </Anchor>{" "}
-              — {credit.detail}
-            </Text>
-          ))}
-        </Stack>
       </Stack>
     </Card>
   );

@@ -1,15 +1,16 @@
 import { test, expect, TEST_SERVER } from "./fixtures";
 
-test("Sobre mostra versão, pasta de dados e créditos", async ({ page, request }) => {
+// Os créditos das bibliotecas saíram da tela e vivem só no README.
+test("Sobre mostra versão e pasta de dados, sem créditos", async ({ page, request }) => {
   const health = await (await request.get(`${TEST_SERVER}/api/health`)).json();
 
   await page.goto("/#/configuracoes");
 
   await expect(page.getByText(`Agrega Músicas, versão ${health.version}`)).toBeVisible();
   await expect(page.getByText(/agrega-e2e/)).toBeVisible();
-  for (const credit of ["chords-db", "FluidR3_GM", "Wails", "Mantine"]) {
-    await expect(page.getByText(credit, { exact: false }).first()).toBeVisible();
-  }
+  // O texto "créditos" ainda aparece nas novidades, então quem prova que a
+  // lista saiu é o nome de uma das bibliotecas que estavam nela.
+  await expect(page.getByText("chords-db")).toHaveCount(0);
 });
 
 test("Abrir pasta chama o Explorer pelo backend", async ({ page }) => {

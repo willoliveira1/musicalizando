@@ -1,9 +1,17 @@
-import { ActionIcon, AppShell, Box, Group, Image, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
-  IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand,
-  IconPlugConnectedX,
-} from "@tabler/icons-react";
+  ActionIcon,
+  AppShell,
+  Box,
+  Group,
+  Image,
+  NavLink,
+  Stack,
+  Text,
+  ThemeIcon,
+  Tooltip,
+  UnstyledButton,
+} from "@mantine/core";
+import { IconLayoutSidebarLeftCollapse, IconPlugConnectedX } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import logo from "../assets/logo.png";
@@ -281,19 +289,17 @@ function CollapsedNav({ toggle }: { toggle: SidebarToggle }) {
 
   return (
     <Stack align="center" gap={6} py={14} style={{ flex: 1 }}>
-      <Image src={logo} w={30} h={30} alt="" data-app-logo mb={4} />
-
-      <ActionIcon
-        variant="light"
-        size={36}
+      {/* Recolhida, quem expande é o próprio logo: um ícone a menos na barra
+          estreita, e o alvo continua sendo o de sempre, no alto. */}
+      <UnstyledButton
         aria-label="Expandir menu"
         {...{ [TOGGLE_MARK]: "" }}
         onClick={toggle.onClick}
         onMouseEnter={toggle.onMouseEnter}
         mb={10}
       >
-        <IconLayoutSidebarLeftExpand size={20} />
-      </ActionIcon>
+        <Image src={logo} w={30} h={30} alt="" data-app-logo />
+      </UnstyledButton>
 
       {[...telas, settingsScreen].map((item) => {
         const { active, onClick, onDoubleClick } = navItem(item.path);

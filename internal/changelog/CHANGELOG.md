@@ -7,6 +7,17 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.13.0 — 2026-11-22
+
+- Com a barra lateral recolhida, é o próprio logo que a abre: o ícone de expandir saiu, e a barra estreita ficou com um ícone a menos.
+- Os créditos das bibliotecas saíram de Configurações → Sobre e passaram a viver só no README do projeto.
+
+## 1.12.0 — 2026-11-22
+
+- Botão novo no cabeçalho da lista do Repertório por cima do site: ele alterna a ordem entre o nome da música e o nome do artista, e a lista completa segue a mesma escolha.
+- O nome do artista nessa lista ficou maior e mais claro, na mesma altura do nome da música.
+- O app instalado deixou de abrir uma janela de terminal junto com a janela principal.
+
 ## 1.11.0 — 2026-11-22
 
 - O aviso do Songsterr que para a música para vender o Plus voltou a ser dispensado sozinho. O site passou a exigir um clique de gente de verdade ali, então agora quem clica é o app, e não mais um script dentro da página.

@@ -57,3 +57,12 @@ Take a moment to familiarize yourself with your project structure:
 4. When ready, build your application with `wails3 build`.
 
 Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+
+## Créditos
+
+Dados e bibliotecas de terceiros usados pelo Agrega Músicas:
+
+- [chords-db](https://github.com/tombatossals/chords-db) — dicionário de acordes (MIT)
+- [FluidR3_GM](https://github.com/gleitz/midi-js-soundfonts) — som do violão (CC BY 3.0, via gleitz/midi-js-soundfonts)
+- [Wails](https://wails.io) — janela do aplicativo (MIT)
+- [Mantine](https://mantine.dev) — componentes da interface (MIT)
