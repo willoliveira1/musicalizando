@@ -7,6 +7,10 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.13.2 — 2026-11-22
+
+- O ícone do app na barra de título e na barra de tarefas voltou a ter desenho: os tamanhos pequenos (16, 20, 24 e 32 px) são desenhados à parte, com as cordas em pixels inteiros, em vez de encolher o desenho grande e virar um borrão.
+
 ## 1.13.1 — 2026-11-22
 
 - O rodapé da barra lateral mostra só a versão; o "API ok" ao lado saiu.
