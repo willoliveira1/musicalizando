@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=Agrega Músicas
+Name=Musicalizando
 Comment=Repertório, acordes e tablaturas para estudo de guitarra
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/agrega-musicas %u
+Exec=/usr/local/bin/musicalizando %u
 Terminal=false
 Type=Application
-Icon=agrega-musicas
+Icon=musicalizando
 Categories=Utility;
-StartupWMClass=agrega-musicas
+StartupWMClass=musicalizando
 
  

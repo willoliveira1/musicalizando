@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agrega-musicas/internal/songs"
+	"musicalizando/internal/songs"
 )
 
 func TestMelhorGrafiaPrefereOAcento(t *testing.T) {

@@ -134,7 +134,7 @@ async function abrirVersaoAnterior(app: AppHandle): Promise<Frame> {
   return frame;
 }
 
-const temRemendo = (frame: Frame) => frame.evaluate(() => !!document.getElementById("agrega-dark"));
+const temRemendo = (frame: Frame) => frame.evaluate(() => !!document.getElementById("musicalizando-dark"));
 
 test("site sem tema escuro próprio é escurecido pelo app", async ({ app }) => {
   await criarMusica(app, CIFRA);

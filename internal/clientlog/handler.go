@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"agrega-musicas/internal/api"
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/api"
+	"musicalizando/internal/apperr"
 )
 
 // maxBodyBytes limita o lote: a tela manda no máximo 50 entradas por vez, e

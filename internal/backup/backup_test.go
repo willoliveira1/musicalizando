@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"agrega-musicas/internal/appdir"
-	"agrega-musicas/internal/apperr"
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/settings"
+	"musicalizando/internal/appdir"
+	"musicalizando/internal/apperr"
+	"musicalizando/internal/db"
+	"musicalizando/internal/settings"
 
 	_ "modernc.org/sqlite"
 )

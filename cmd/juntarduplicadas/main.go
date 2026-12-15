@@ -5,7 +5,7 @@
 // A regra de equivalência é a mesma do cadastro (textnorm.Key): sem acento,
 // sem caixa e sem pontuação. Sem -apply, só mostra o que faria.
 //
-//	go run ./cmd/juntarduplicadas -db "%APPDATA%\agrega-musicas\data.db"
+//	go run ./cmd/juntarduplicadas -db "%APPDATA%\musicalizando\data.db"
 package main
 
 import (
@@ -15,9 +15,9 @@ import (
 	"log"
 	"sort"
 
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/linkinfo"
-	"agrega-musicas/internal/textnorm"
+	"musicalizando/internal/db"
+	"musicalizando/internal/linkinfo"
+	"musicalizando/internal/textnorm"
 )
 
 type song struct {

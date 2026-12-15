@@ -3,8 +3,8 @@ package chords
 import (
 	"net/http"
 
-	"agrega-musicas/internal/api"
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/api"
+	"musicalizando/internal/apperr"
 )
 
 type Handler struct{ svc *Service }

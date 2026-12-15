@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const (

@@ -182,7 +182,7 @@ function ExpandedNav({ toggle }: { toggle: SidebarToggle }) {
           {/* Com o logo ao lado sobram ~116 px para o título dentro dos 220 px
               da barra, e em "lg" o nome quebrava em duas linhas. */}
           <Text fw={700} size="md" style={{ whiteSpace: "nowrap" }}>
-            Agrega Músicas
+            Musicalizando
           </Text>
         </Group>
         <ActionIcon

@@ -4,7 +4,7 @@ import (
 	"os"
 	"os/exec"
 
-	"agrega-musicas/internal/desktop"
+	"musicalizando/internal/desktop"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )

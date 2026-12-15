@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"agrega-musicas/internal/appdir"
-	"agrega-musicas/internal/backup"
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/desktop"
-	"agrega-musicas/internal/logging"
-	"agrega-musicas/internal/server"
-	"agrega-musicas/internal/webview"
+	"musicalizando/internal/appdir"
+	"musicalizando/internal/backup"
+	"musicalizando/internal/db"
+	"musicalizando/internal/desktop"
+	"musicalizando/internal/logging"
+	"musicalizando/internal/server"
+	"musicalizando/internal/webview"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -91,7 +91,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Windows:     windowsOpts,
-		Name:        "Agrega Músicas",
+		Name:        "Musicalizando",
 		Description: "Repertório, acordes e tablaturas",
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -130,7 +130,7 @@ func main() {
 	fullscreen := desktop.NewFullscreenTracker()
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Agrega Músicas",
+		Title:            "Musicalizando",
 		Width:            1280,
 		Height:           800,
 		MinWidth:         960,

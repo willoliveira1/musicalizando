@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 func newTestMux(t *testing.T) *http.ServeMux {

@@ -19,7 +19,7 @@ export const SURVEY_ID = "screener";
 // Quantas vezes o remendo agiu, no <html>, para o teste do app de verdade ler.
 // Um contador por tipo: senão a enquete, que aparece ao abrir a página,
 // esconderia o fato de o aviso das pausas nunca ter sido tratado.
-export const PATCH_COUNT_ATTR = "data-agrega-songsterr";
+export const PATCH_COUNT_ATTR = "data-musicalizando-songsterr";
 export const syncCountAttr = () => `${PATCH_COUNT_ATTR}-sync`;
 export const surveyCountAttr = () => `${PATCH_COUNT_ATTR}-survey`;
 

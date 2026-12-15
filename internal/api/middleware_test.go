@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 type fakeObserver struct{ marked bool }

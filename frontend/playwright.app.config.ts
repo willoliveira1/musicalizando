@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// Validação no app de verdade: abre o bin\agrega-musicas.exe (rode antes
+// Validação no app de verdade: abre o bin\musicalizando.exe (rode antes
 // `wails3 build`) com a depuração do WebView2 ligada e controla a janela por
 // dentro (CDP). Não usa mouse nem teclado do Windows. Usa os sites reais,
 // então precisa de internet. Dados e perfil numa pasta temporária.

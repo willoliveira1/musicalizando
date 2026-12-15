@@ -3,7 +3,7 @@ package settings
 import (
 	"net/http"
 
-	"agrega-musicas/internal/api"
+	"musicalizando/internal/api"
 )
 
 type Handler struct{ svc *Service }

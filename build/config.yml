@@ -6,12 +6,12 @@ version: '3'
 # This information is used to generate the build assets.
 info:
   companyName: "Will Oliveira" # The name of the company
-  productName: "Agrega Músicas" # The name of the application
-  productIdentifier: "local.agregamusicas" # The unique product identifier
+  productName: "Musicalizando" # The name of the application
+  productIdentifier: "local.musicalizando" # The unique product identifier
   description: "Repertório, acordes e tablaturas para estudo de guitarra" # The application description
   copyright: "(c) 2026, Will Oliveira" # Copyright text
   comments: "Aplicação pessoal de estudo de guitarra" # Comments
-  version: "1.13.2" # The application version
+  version: "1.14.0" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

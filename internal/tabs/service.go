@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const (

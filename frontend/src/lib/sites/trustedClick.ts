@@ -13,7 +13,7 @@
 // Nada disso usa o mouse do Windows: é um evento entregue àquela janela.
 
 // Atributo que o script põe no elemento a ser clicado.
-export const PENDING_ATTR = "data-agrega-clicar";
+export const PENDING_ATTR = "data-musicalizando-clicar";
 
 // Quantas vezes o app insiste no mesmo elemento antes de desistir. O site liga
 // o ouvinte um instante depois de pôr o aviso na tela, então o primeiro clique

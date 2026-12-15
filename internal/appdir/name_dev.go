@@ -2,6 +2,6 @@
 
 package appdir
 
-const dirName = "agrega-musicas-dev"
+const dirName = "musicalizando-dev"
 
 const IsDev = true

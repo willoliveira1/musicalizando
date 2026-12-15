@@ -6,8 +6,8 @@ test("Sobre mostra versão e pasta de dados, sem créditos", async ({ page, requ
 
   await page.goto("/#/configuracoes");
 
-  await expect(page.getByText(`Agrega Músicas, versão ${health.version}`)).toBeVisible();
-  await expect(page.getByText(/agrega-e2e/)).toBeVisible();
+  await expect(page.getByText(`Musicalizando, versão ${health.version}`)).toBeVisible();
+  await expect(page.getByText(/musicalizando-e2e/)).toBeVisible();
   // O texto "créditos" ainda aparece nas novidades, então quem prova que a
   // lista saiu é o nome de uma das bibliotecas que estavam nela.
   await expect(page.getByText("chords-db")).toHaveCount(0);

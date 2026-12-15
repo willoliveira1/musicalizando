@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 // O que esta etapa existe para garantir: pôr o dicionário em dia nunca apaga

@@ -7,9 +7,9 @@ import (
 )
 
 // DataDir devolve a pasta de dados da aplicação, criando-a se necessário.
-// Se AGREGA_DATA_DIR estiver definida, ela é usada (testes e testserver).
+// Se MUSICALIZANDO_DATA_DIR estiver definida, ela é usada (testes e testserver).
 func DataDir() (string, error) {
-	if dir := os.Getenv("AGREGA_DATA_DIR"); dir != "" {
+	if dir := os.Getenv("MUSICALIZANDO_DATA_DIR"); dir != "" {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return "", err
 		}

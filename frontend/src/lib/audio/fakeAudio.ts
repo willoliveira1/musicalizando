@@ -2,11 +2,11 @@ import type { AudioInstrument, GuitarAudio, NoteEvent } from "./engine";
 
 declare global {
   interface Window {
-    __agregaAudioEvents?: NoteEvent[];
+    __musicalizandoAudioEvents?: NoteEvent[];
     // Qual som foi pedido: violão ou baixo (Etapa 22).
-    __agregaAudioInstrument?: AudioInstrument;
+    __musicalizandoAudioInstrument?: AudioInstrument;
     // Os testes ligam isto para simular o som que não carrega.
-    __agregaAudioFail?: boolean;
+    __musicalizandoAudioFail?: boolean;
   }
 }
 
@@ -15,11 +15,11 @@ declare global {
 export function createFakeGuitarAudio(): GuitarAudio {
   return {
     ensureLoaded: (instrument = "guitar") => {
-      window.__agregaAudioInstrument = instrument;
-      return window.__agregaAudioFail ? Promise.reject(new Error("falha simulada")) : Promise.resolve();
+      window.__musicalizandoAudioInstrument = instrument;
+      return window.__musicalizandoAudioFail ? Promise.reject(new Error("falha simulada")) : Promise.resolve();
     },
     play(events: NoteEvent[]) {
-      window.__agregaAudioEvents = events;
+      window.__musicalizandoAudioEvents = events;
     },
     stopAll() {},
     now: () => performance.now() / 1000,

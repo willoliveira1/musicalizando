@@ -7,11 +7,11 @@ import (
 )
 
 // RemoteDebugPort devolve a porta de depuração do WebView2 pedida em
-// AGREGA_REMOTE_DEBUG_PORT (usada só pela validação automática no app real,
+// MUSICALIZANDO_REMOTE_DEBUG_PORT (usada só pela validação automática no app real,
 // que controla a janela com o Playwright). Sem a variável, ou com valor
 // inválido, devolve ok=false e o app abre normalmente.
 func RemoteDebugPort() (port int, ok bool) {
-	port, err := strconv.Atoi(os.Getenv("AGREGA_REMOTE_DEBUG_PORT"))
+	port, err := strconv.Atoi(os.Getenv("MUSICALIZANDO_REMOTE_DEBUG_PORT"))
 	if err != nil || port < 1024 || port > 65535 {
 		return 0, false
 	}

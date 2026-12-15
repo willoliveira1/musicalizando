@@ -46,7 +46,7 @@ test("minimizar o menu deixa só os ícones, que continuam navegando", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Minimizar menu" }).click();
 
-  await expect(page.getByText("Agrega Músicas")).toBeHidden();
+  await expect(page.getByText("Musicalizando")).toBeHidden();
   await expect(page.getByText("Acordes", { exact: true })).toBeHidden();
 
   const link = page.getByRole("link", { name: "Acordes" });
@@ -155,7 +155,7 @@ test("o logo aparece na barra lateral aberta e recolhida", async ({ page }) => {
 test("o título da barra lateral cabe em uma linha e não encosta no botão", async ({ page }) => {
   await page.goto("/");
 
-  const titulo = page.getByText("Agrega Músicas", { exact: true });
+  const titulo = page.getByText("Musicalizando", { exact: true });
   const linhas = await titulo.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);

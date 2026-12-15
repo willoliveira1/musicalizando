@@ -12,7 +12,7 @@
 
 import { APP_ORIGIN } from "./darkTheme";
 
-export const DARK_OVERLAY_STYLE_ID = "agrega-dark";
+export const DARK_OVERLAY_STYLE_ID = "musicalizando-dark";
 
 export type PageColors = {
   bodyBackground: string;

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"slices"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 // preference é uma preferência guardada como texto, com padrão e lista do que

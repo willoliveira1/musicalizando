@@ -3,7 +3,7 @@
 <plist version="1.0">
 	<dict>
 		<key>CFBundleExecutable</key>
-		<string>agrega-musicas</string>
+		<string>musicalizando</string>
 		<key>CFBundleGetInfoString</key>
 		<string>Aplicação pessoal de estudo de guitarra</string>
 		<key>CFBundleIconFile</key>
@@ -11,9 +11,9 @@
 		<key>CFBundleIconName</key>
 		<string>appicon</string>
 		<key>CFBundleIdentifier</key>
-		<string>local.agregamusicas</string>
+		<string>local.musicalizando</string>
 		<key>CFBundleName</key>
-		<string>Agrega Músicas</string>
+		<string>Musicalizando</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>

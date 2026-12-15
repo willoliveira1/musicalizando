@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"agrega-musicas/internal/songs"
-	"agrega-musicas/internal/textnorm"
+	"musicalizando/internal/songs"
+	"musicalizando/internal/textnorm"
 )
 
 // acentos conta as letras acentuadas de um texto — a informação que a outra

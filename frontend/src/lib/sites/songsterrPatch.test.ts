@@ -75,8 +75,8 @@ describe("songsterrPatchSource", () => {
   });
 
   it("conta separado o aviso e a enquete", () => {
-    expect(syncCountAttr()).toBe("data-agrega-songsterr-sync");
-    expect(surveyCountAttr()).toBe("data-agrega-songsterr-survey");
+    expect(syncCountAttr()).toBe("data-musicalizando-songsterr-sync");
+    expect(surveyCountAttr()).toBe("data-musicalizando-songsterr-survey");
     // O aviso das pausas só é marcado: quem clica nele é o app, com um clique
     // de verdade, porque o site parou de aceitar clique de script (Etapa 29).
     expect(fonte).toContain('marcar(continuar, "sync")');

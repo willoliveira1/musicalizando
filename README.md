@@ -60,7 +60,7 @@ Happy coding with Wails3! If you encounter any issues or have questions, don't h
 
 ## Créditos
 
-Dados e bibliotecas de terceiros usados pelo Agrega Músicas:
+Dados e bibliotecas de terceiros usados pelo Musicalizando:
 
 - [chords-db](https://github.com/tombatossals/chords-db) — dicionário de acordes (MIT)
 - [FluidR3_GM](https://github.com/gleitz/midi-js-soundfonts) — som do violão (CC BY 3.0, via gleitz/midi-js-soundfonts)

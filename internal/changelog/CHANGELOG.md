@@ -7,6 +7,12 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.14.0 — 2026-12-15
+
+- O app agora se chama Musicalizando. O nome novo aparece na janela, na barra lateral, nos atalhos e na tela Sobre.
+- O atalho e a instalação com o nome antigo são removidos sozinhos na hora de instalar, para não ficarem dois aplicativos no menu Iniciar.
+- Seu repertório, suas tablaturas, suas formas de acorde e suas configurações continuam os mesmos: os dados foram levados para a pasta nova.
+
 ## 1.13.2 — 2026-11-22
 
 - O ícone do app na barra de título e na barra de tarefas voltou a ter desenho: os tamanhos pequenos (16, 20, 24 e 32 px) são desenhados à parte, com as cordas em pixels inteiros, em vez de encolher o desenho grande e virar um borrão.

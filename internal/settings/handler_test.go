@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 type testEnv struct {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agrega-musicas/internal/apperr"
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/apperr"
+	"musicalizando/internal/db"
 )
 
 func newTestService(t *testing.T) *Service {

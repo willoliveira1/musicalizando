@@ -1,4 +1,4 @@
-module agrega-musicas
+module musicalizando
 
 go 1.26.0
 

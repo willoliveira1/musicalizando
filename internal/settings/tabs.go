@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const (

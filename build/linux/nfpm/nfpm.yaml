@@ -3,7 +3,7 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "agrega-musicas"
+name: "musicalizando"
 arch: ${GOARCH}
 platform: "linux"
 version: "1.0.0"
@@ -17,12 +17,12 @@ license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/agrega-musicas"
-    dst: "/usr/local/bin/agrega-musicas"
+  - src: "./bin/musicalizando"
+    dst: "/usr/local/bin/musicalizando"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/agrega-musicas.png"
-  - src: "./build/linux/agrega-musicas.desktop"
-    dst: "/usr/share/applications/agrega-musicas.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/musicalizando.png"
+  - src: "./build/linux/musicalizando.desktop"
+    dst: "/usr/share/applications/musicalizando.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

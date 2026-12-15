@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 func newTestHandler(t *testing.T) *Handler {

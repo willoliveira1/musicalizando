@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agrega-musicas/internal/version"
+	"musicalizando/internal/version"
 )
 
 func TestParse(t *testing.T) {

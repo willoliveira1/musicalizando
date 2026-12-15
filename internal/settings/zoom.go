@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const (

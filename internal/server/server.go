@@ -9,17 +9,17 @@ import (
 	"log/slog"
 	"net/http"
 
-	"agrega-musicas/internal/api"
-	"agrega-musicas/internal/backup"
-	"agrega-musicas/internal/changelog"
-	"agrega-musicas/internal/chords"
-	"agrega-musicas/internal/clientlog"
-	"agrega-musicas/internal/desktop"
-	"agrega-musicas/internal/linkinfo"
-	"agrega-musicas/internal/settings"
-	"agrega-musicas/internal/songs"
-	"agrega-musicas/internal/tabs"
-	"agrega-musicas/internal/webview"
+	"musicalizando/internal/api"
+	"musicalizando/internal/backup"
+	"musicalizando/internal/changelog"
+	"musicalizando/internal/chords"
+	"musicalizando/internal/clientlog"
+	"musicalizando/internal/desktop"
+	"musicalizando/internal/linkinfo"
+	"musicalizando/internal/settings"
+	"musicalizando/internal/songs"
+	"musicalizando/internal/tabs"
+	"musicalizando/internal/webview"
 )
 
 // Deps são as dependências externas da API: o main.go passa as reais, o

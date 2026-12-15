@@ -3,8 +3,8 @@ package backup
 import (
 	"net/http"
 
-	"agrega-musicas/internal/api"
-	"agrega-musicas/internal/desktop"
+	"musicalizando/internal/api"
+	"musicalizando/internal/desktop"
 )
 
 type Handler struct {

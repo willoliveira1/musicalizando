@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 // Module é implementado pelos handlers de cada domínio.

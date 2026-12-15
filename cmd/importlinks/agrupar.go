@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"agrega-musicas/internal/textnorm"
+	"musicalizando/internal/textnorm"
 )
 
 // entrada é uma linha do arquivo de importação: o link e, quando o arquivo

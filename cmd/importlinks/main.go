@@ -22,9 +22,9 @@ import (
 	"strings"
 	"time"
 
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/linkinfo"
-	"agrega-musicas/internal/songs"
+	"musicalizando/internal/db"
+	"musicalizando/internal/linkinfo"
+	"musicalizando/internal/songs"
 )
 
 func main() {

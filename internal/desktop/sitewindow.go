@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 // Sites que proíbem ser embutidos abrem numa janela nativa colada à área da

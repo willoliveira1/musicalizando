@@ -12,9 +12,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agrega-musicas/internal/apperr"
-	"agrega-musicas/internal/linkinfo"
-	"agrega-musicas/internal/textnorm"
+	"musicalizando/internal/apperr"
+	"musicalizando/internal/linkinfo"
+	"musicalizando/internal/textnorm"
 )
 
 // Limites de cada campo.

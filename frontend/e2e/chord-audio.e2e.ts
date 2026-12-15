@@ -5,7 +5,7 @@ import { test, expect } from "./fixtures";
 // registra o que seria tocado. Que o som de verdade vem dentro do app é
 // conferido em app-check/audio.app.ts.
 const cards = (page: Page) => page.getByRole("region", { name: "Diagramas do acorde" }).locator(".mantine-Card-root");
-const scheduled = (page: Page) => page.evaluate(() => window.__agregaAudioEvents ?? []);
+const scheduled = (page: Page) => page.evaluate(() => window.__musicalizandoAudioEvents ?? []);
 
 test("tocar um acorde agenda as notas do shape", async ({ page }) => {
   await page.goto("/#/acordes");
@@ -33,7 +33,7 @@ test("o arpejo espalha as notas no tempo", async ({ page }) => {
 
 test("se o som não carregar, aparece o aviso e a tela continua", async ({ page }) => {
   await page.addInitScript(() => {
-    window.__agregaAudioFail = true;
+    window.__musicalizandoAudioFail = true;
   });
   await page.goto("/#/acordes");
 

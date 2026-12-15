@@ -20,18 +20,18 @@ import (
 	"sync"
 	"time"
 
-	"agrega-musicas/internal/appdir"
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/desktop"
-	"agrega-musicas/internal/logging"
-	"agrega-musicas/internal/server"
+	"musicalizando/internal/appdir"
+	"musicalizando/internal/db"
+	"musicalizando/internal/desktop"
+	"musicalizando/internal/logging"
+	"musicalizando/internal/server"
 )
 
 var (
-	baseDir = filepath.Join(os.TempDir(), "agrega-e2e")
+	baseDir = filepath.Join(os.TempDir(), "musicalizando-e2e")
 	// Fora de baseDir, que é apagada a cada teste: o fixture dos testes de
 	// interface lê o trecho do log de cada teste e anexa quando ele falha.
-	logsDir = filepath.Join(os.TempDir(), "agrega-e2e-logs")
+	logsDir = filepath.Join(os.TempDir(), "musicalizando-e2e-logs")
 )
 
 // TenantHeader é como o worker do Playwright diz qual banco é o dele.

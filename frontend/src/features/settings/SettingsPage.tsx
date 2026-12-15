@@ -73,7 +73,7 @@ function BackupStatusSection({ status }: { status: BackupStatus }) {
           </Text>
           <Text size="xs" c="dimmed">
             Sugestão: uma pasta dentro do Google Drive, por exemplo{" "}
-            <code>G:\Meu Drive\agrega-musicas\backups</code>.
+            <code>G:\Meu Drive\musicalizando\backups</code>.
           </Text>
         </Stack>
         <Button

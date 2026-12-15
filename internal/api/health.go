@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"agrega-musicas/internal/version"
+	"musicalizando/internal/version"
 )
 
 type healthResponse struct {

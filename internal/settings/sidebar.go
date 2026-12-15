@@ -11,7 +11,7 @@ import (
 	"log/slog"
 	"slices"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const keySidebar = "ui.sidebar"

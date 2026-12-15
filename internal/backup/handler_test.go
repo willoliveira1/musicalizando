@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agrega-musicas/internal/db"
-	"agrega-musicas/internal/desktop"
-	"agrega-musicas/internal/settings"
+	"musicalizando/internal/db"
+	"musicalizando/internal/desktop"
+	"musicalizando/internal/settings"
 )
 
 func newTestHandler(t *testing.T, chosenDir string) *Handler {

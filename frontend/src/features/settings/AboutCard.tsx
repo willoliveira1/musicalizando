@@ -77,7 +77,7 @@ export function AboutCard() {
         <QueryState query={health}>
           {(data) => (
             <Stack gap="sm">
-              <Text size="sm">Agrega Músicas, versão {data.version}</Text>
+              <Text size="sm">Musicalizando, versão {data.version}</Text>
 
               <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
                 <Stack gap={4} style={{ minWidth: 0 }}>

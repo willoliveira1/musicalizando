@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agrega-musicas/internal/api"
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/api"
+	"musicalizando/internal/apperr"
 )
 
 type Handler struct {

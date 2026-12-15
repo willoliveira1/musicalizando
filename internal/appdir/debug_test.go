@@ -18,7 +18,7 @@ func TestRemoteDebugPort(t *testing.T) {
 		{"9333", 9333, true},
 	}
 	for _, c := range cases {
-		t.Setenv("AGREGA_REMOTE_DEBUG_PORT", c.value)
+		t.Setenv("MUSICALIZANDO_REMOTE_DEBUG_PORT", c.value)
 		port, ok := RemoteDebugPort()
 		if port != c.port || ok != c.wantOK {
 			t.Errorf("valor %q: got (%d, %v), want (%d, %v)", c.value, port, ok, c.port, c.wantOK)

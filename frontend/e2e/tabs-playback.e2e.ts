@@ -21,7 +21,7 @@ const golden: Stave = {
 
 const editor = (page: Page) => page.getByLabel("Editor de tablatura");
 const playingCells = (page: Page) => page.locator("[data-playing=true]");
-const scheduledEvents = (page: Page) => page.evaluate(() => window.__agregaAudioEvents?.length ?? 0);
+const scheduledEvents = (page: Page) => page.evaluate(() => window.__musicalizandoAudioEvents?.length ?? 0);
 
 // BPM 120 = 0,25 s por coluna: o exemplo inteiro dura 2 s.
 async function openTab(page: Page, request: APIRequestContext) {

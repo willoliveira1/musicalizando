@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agrega-musicas/internal/apperr"
-	"agrega-musicas/internal/linkinfo"
+	"musicalizando/internal/apperr"
+	"musicalizando/internal/linkinfo"
 )
 
 const (

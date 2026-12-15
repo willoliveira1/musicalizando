@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 func WriteJSON(w http.ResponseWriter, status int, v any) {

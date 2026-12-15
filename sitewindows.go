@@ -6,7 +6,7 @@ import (
 	"time"
 	"unsafe"
 
-	"agrega-musicas/internal/desktop"
+	"musicalizando/internal/desktop"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -81,7 +81,7 @@ func (s *siteWindows) Sync(state desktop.SiteWindowState) error {
 func (s *siteWindows) create(id, url string) *application.WebviewWindow {
 	slog.Info("site_window.open", "url", id)
 	window := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Agrega Músicas — site",
+		Title:     "Musicalizando — site",
 		URL:       url,
 		Frameless: true,
 		Hidden:    true,

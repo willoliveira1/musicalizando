@@ -1,4 +1,4 @@
-﻿# Instala o Agrega Músicas para o usuário atual, sem administrador e sem
+﻿# Instala o Musicalizando para o usuário atual, sem administrador e sem
 # instalador (o Smart App Control do Windows bloqueia instaladores sem
 # assinatura). Copia o .exe e cria os atalhos.
 #
@@ -6,16 +6,16 @@
 
 $ErrorActionPreference = "Stop"
 
-$origem = Join-Path $PSScriptRoot "..\bin\agrega-musicas.exe" | Resolve-Path -ErrorAction SilentlyContinue
+$origem = Join-Path $PSScriptRoot "..\bin\musicalizando.exe" | Resolve-Path -ErrorAction SilentlyContinue
 if (-not $origem) {
-    throw "bin\agrega-musicas.exe não encontrado. Rode 'wails3 build' antes."
+    throw "bin\musicalizando.exe não encontrado. Rode 'wails3 build' antes."
 }
 
-$destinoDir = Join-Path $env:LOCALAPPDATA "Programs\AgregaMusicas"
-$destino = Join-Path $destinoDir "agrega-musicas.exe"
+$destinoDir = Join-Path $env:LOCALAPPDATA "Programs\Musicalizando"
+$destino = Join-Path $destinoDir "musicalizando.exe"
 
-if (Get-Process -Name "agrega-musicas" -ErrorAction SilentlyContinue) {
-    throw "O Agrega Músicas está aberto. Feche o aplicativo e rode o script de novo."
+if (Get-Process -Name "musicalizando" -ErrorAction SilentlyContinue) {
+    throw "O Musicalizando está aberto. Feche o aplicativo e rode o script de novo."
 }
 
 # O .exe precisa ser mais novo que a versão: já aconteceu de compilar antes de
@@ -23,15 +23,34 @@ if (Get-Process -Name "agrega-musicas" -ErrorAction SilentlyContinue) {
 $versaoGo = Join-Path $PSScriptRoot "..\internal\version\version.go" | Resolve-Path
 $versao = (Select-String -Path $versaoGo -Pattern 'Version = "(.+)"').Matches[0].Groups[1].Value
 if ((Get-Item $origem).LastWriteTime -lt (Get-Item $versaoGo).LastWriteTime) {
-    throw "bin\agrega-musicas.exe é mais antigo que version.go (versão $versao). Rode 'wails3 build' de novo antes de instalar."
+    throw "bin\musicalizando.exe é mais antigo que version.go (versão $versao). Rode 'wails3 build' de novo antes de instalar."
 }
 
 New-Item -ItemType Directory -Force $destinoDir | Out-Null
 Copy-Item $origem $destino -Force
 
-$atalhos = @(
+# Instalação anterior, de quando o app se chamava Agrega Músicas (Etapa 30):
+# sem isso, sobram um programa e dois atalhos apontando para um .exe que não
+# existe mais. Os dados em %APPDATA% não são tocados aqui.
+$antigoDir = Join-Path $env:LOCALAPPDATA "Programs\AgregaMusicas"
+$antigosAtalhos = @(
     (Join-Path ([Environment]::GetFolderPath("Desktop")) "Agrega Músicas.lnk"),
     (Join-Path ([Environment]::GetFolderPath("StartMenu")) "Programs\Agrega Músicas.lnk")
+)
+foreach ($antigo in $antigosAtalhos) {
+    if (Test-Path $antigo) {
+        Remove-Item $antigo -Force
+        Write-Host "Atalho antigo removido: $antigo"
+    }
+}
+if (Test-Path $antigoDir) {
+    Remove-Item $antigoDir -Recurse -Force
+    Write-Host "Instalação antiga removida: $antigoDir"
+}
+
+$atalhos = @(
+    (Join-Path ([Environment]::GetFolderPath("Desktop")) "Musicalizando.lnk"),
+    (Join-Path ([Environment]::GetFolderPath("StartMenu")) "Programs\Musicalizando.lnk")
 )
 
 $shell = New-Object -ComObject WScript.Shell
@@ -45,6 +64,6 @@ foreach ($caminho in $atalhos) {
     $atalho.Save()
 }
 
-Write-Host "Agrega Músicas $versao instalado em $destinoDir"
+Write-Host "Musicalizando $versao instalado em $destinoDir"
 Write-Host "Atalhos criados na Área de Trabalho e no Menu Iniciar."
-Write-Host "Seus dados continuam em $env:APPDATA\agrega-musicas (o script não mexe neles)."
+Write-Host "Seus dados continuam em $env:APPDATA\musicalizando (o script não mexe neles)."

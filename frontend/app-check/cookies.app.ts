@@ -46,14 +46,14 @@ test("o site embutido grava cookies e eles sobrevivem ao recarregar", async ({ a
   // Uma preferência gravada pelo próprio site (o aviso de cookies usa o mesmo
   // mecanismo) precisa continuar lá depois de recarregar a aba.
   const antes = await frame.evaluate(() => {
-    document.cookie = "agrega_teste=1; path=/; domain=.cifraclub.com.br; max-age=3600";
+    document.cookie = "musicalizando_teste=1; path=/; domain=.cifraclub.com.br; max-age=3600";
     return document.cookie;
   });
-  expect(antes).toContain("agrega_teste=1");
+  expect(antes).toContain("musicalizando_teste=1");
 
   await app.page.getByRole("button", { name: "Recarregar aba" }).click();
   const recarregado = await frameOf(app, CIFRA);
-  await expect.poll(async () => await cookies(recarregado), { timeout: 30_000 }).toContain("agrega_teste=1");
+  await expect.poll(async () => await cookies(recarregado), { timeout: 30_000 }).toContain("musicalizando_teste=1");
 });
 
 test("a versão anterior do Cifra Club vem do servidor", async ({ app }) => {

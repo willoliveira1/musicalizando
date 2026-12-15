@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 func TestStoreGetSet(t *testing.T) {

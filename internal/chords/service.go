@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"agrega-musicas/internal/apperr"
+	"musicalizando/internal/apperr"
 )
 
 const searchLimit = 50

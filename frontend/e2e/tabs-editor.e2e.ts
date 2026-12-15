@@ -166,7 +166,7 @@ test("tablatura de baixo tem 4 linhas e usa o som do baixo", async ({ page }) =>
   // Tocar pede o som de baixo, não o do violão.
   await page.getByRole("button", { name: "Tocar", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__agregaAudioInstrument))
+    .poll(() => page.evaluate(() => window.__musicalizandoAudioInstrument))
     .toBe("bass");
 });
 

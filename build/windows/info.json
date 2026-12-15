@@ -1,6 +1,6 @@
 {
 	"fixed": {
-		"file_version": "1.13.2"
+		"file_version": "1.14.0"
 	},
 	"info": {
 		"0000": {
@@ -8,7 +8,7 @@
 			"CompanyName": "Will Oliveira",
 			"FileDescription": "Repertório, acordes e tablaturas para estudo de guitarra",
 			"LegalCopyright": "(c) 2026, Will Oliveira",
-			"ProductName": "Agrega Músicas",
+			"ProductName": "Musicalizando",
 			"Comments": "Aplicação pessoal de estudo de guitarra"
 		}
 	}

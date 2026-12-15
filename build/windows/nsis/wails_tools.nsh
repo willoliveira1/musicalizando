@@ -5,13 +5,13 @@
 !include "FileFunc.nsh"
 
 !ifndef INFO_PROJECTNAME
-    !define INFO_PROJECTNAME "agrega-musicas"
+    !define INFO_PROJECTNAME "musicalizando"
 !endif
 !ifndef INFO_COMPANYNAME
     !define INFO_COMPANYNAME "Will Oliveira"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "Agrega Músicas"
+    !define INFO_PRODUCTNAME "Musicalizando"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "1.0.0"

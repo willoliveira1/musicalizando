@@ -6,10 +6,10 @@ import net from "node:net";
 import path from "node:path";
 
 // Rodar a partir de frontend/ (npm run test:app).
-const EXE = path.resolve("..", "bin", "agrega-musicas.exe");
+const EXE = path.resolve("..", "bin", "musicalizando.exe");
 // Uma pasta por teste: os processos do WebView2 ainda seguram arquivos por um
 // instante depois que o app fecha, então as antigas são apagadas quando der.
-const ROOT_DIR = path.join(os.tmpdir(), "agrega-app-check");
+const ROOT_DIR = path.join(os.tmpdir(), "musicalizando-app-check");
 // Uma porta por execução: a instância anterior pode demorar a soltar a dela.
 async function freePort(): Promise<number> {
   const server = net.createServer();
@@ -32,7 +32,7 @@ export type AppHandle = {
 async function launch(dataDir: string): Promise<{ proc: ChildProcess; browser: Browser; page: Page }> {
   const port = await freePort();
   const proc = spawn(EXE, [], {
-    env: { ...process.env, AGREGA_DATA_DIR: dataDir, AGREGA_REMOTE_DEBUG_PORT: String(port) },
+    env: { ...process.env, MUSICALIZANDO_DATA_DIR: dataDir, MUSICALIZANDO_REMOTE_DEBUG_PORT: String(port) },
     stdio: "ignore",
   });
   const deadline = Date.now() + 30_000;

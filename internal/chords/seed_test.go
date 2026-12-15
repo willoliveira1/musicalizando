@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"agrega-musicas/internal/db"
+	"musicalizando/internal/db"
 )
 
 func TestLoadSeed(t *testing.T) {
