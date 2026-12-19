@@ -42,6 +42,12 @@ export async function launch(
   const proc = spawn(opts.exe ?? EXE, [], {
     env: {
       ...process.env,
+      // Sem isso, cada abertura do app consulta o GitHub de verdade e a
+      // bateria gasta as 60 consultas por hora que o GitHub dá a quem não tem
+      // login — inclusive as do app do usuário, que sai da mesma internet.
+      // Endereço morto: a verificação falha calada. O update.app.ts troca
+      // pelo servidor falso dele.
+      MUSICALIZANDO_UPDATE_URL: "http://127.0.0.1:9",
       ...opts.env,
       MUSICALIZANDO_DATA_DIR: dataDir,
       MUSICALIZANDO_REMOTE_DEBUG_PORT: String(port),

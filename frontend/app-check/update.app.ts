@@ -56,7 +56,7 @@ function releasesJSON() {
   return [
     {
       tag_name: `v${NEW_VERSION}`,
-      body: `## ${NEW_VERSION} — 2026-12-31\n\n- Versão de teste da atualização`,
+      body: `## ${NEW_VERSION} — 2026-12-31\n\n- Novidade simulada da 99.0.0`,
       draft: false,
       prerelease: false,
       published_at: "2026-12-31T10:00:00Z",
@@ -145,7 +145,7 @@ async function atualizarPeloApp(caso: string, esperaTexto: RegExp) {
     // A verificação da abertura já achou a versão nova.
     await expect(page.getByText(`Versão ${NEW_VERSION} disponível`)).toBeVisible();
     await expect(page.getByText(esperaTexto)).toBeVisible();
-    await expect(page.getByText("Versão de teste da atualização")).toBeVisible();
+    await expect(page.getByText("Novidade simulada da 99.0.0")).toBeVisible();
 
     const saiu = new Promise((r) => first.proc.once("exit", r));
     await page.getByRole("button", { name: "Atualizar e reiniciar" }).click();
