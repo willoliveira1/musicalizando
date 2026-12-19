@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 
 ####
 ## Please note: Template replacements don't work in this file. They are provided with default defines like
@@ -31,6 +31,31 @@ Unicode true
 ## !define REQUEST_EXECUTION_LEVEL "admin"            # Default "admin"  see also https://nsis.sourceforge.io/Docs/Chapter4.html
 ## !define WAILS_INSTALL_SCOPE     "user"             # Default "machine" - set to "user" for per-user install ($LOCALAPPDATA) without UAC prompt
 ####
+## Ajustes do Musicalizando
+####
+# Instala só para o usuário atual, em %LOCALAPPDATA%\Programs\Musicalizando
+# (a mesma pasta do scripts\instalar.ps1), sem pedir administrador.
+!ifndef WAILS_INSTALL_SCOPE
+    !define WAILS_INSTALL_SCOPE "user"
+!endif
+!ifndef REQUEST_EXECUTION_LEVEL
+    !define REQUEST_EXECUTION_LEVEL "user"
+!endif
+
+# A versão vem do próprio .exe (file_version do build/windows/info.json), e não
+# do wails_tools.nsh, que é gerado e fica com o número de quando foi gerado.
+!ifndef INFO_PRODUCTVERSION
+    !ifdef ARG_WAILS_AMD64_BINARY
+        !getdllversion "${ARG_WAILS_AMD64_BINARY}" EXE_VERSION_
+        !define INFO_PRODUCTVERSION "${EXE_VERSION_1}.${EXE_VERSION_2}.${EXE_VERSION_3}"
+    !endif
+!endif
+
+!define WAILS_WIN10_REQUIRED "O Musicalizando precisa do Windows 10 ou mais novo."
+!define WAILS_ARCHITECTURE_NOT_SUPPORTED "O Musicalizando não pode ser instalado neste computador: ele precisa do Windows 64 bits (x64)."
+!define WAILS_INSTALL_WEBVIEW_DETAILPRINT "Instalando: Microsoft Edge WebView2 Runtime"
+
+####
 ## Include the wails tools
 ####
 !include "wails_tools.nsh"
@@ -61,11 +86,12 @@ ManifestDPIAware true
 # !insertmacro MUI_PAGE_LICENSE "resources\eula.txt" # Adds a EULA page to the installer
 !insertmacro MUI_PAGE_DIRECTORY # In which folder install page.
 !insertmacro MUI_PAGE_INSTFILES # Installing page.
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}" # Caixa "Executar o Musicalizando" no fim.
 !insertmacro MUI_PAGE_FINISH # Finished installation page.
 
 !insertmacro MUI_UNPAGE_INSTFILES # Uninstalling page
 
-!insertmacro MUI_LANGUAGE "English" # Set the Language of the installer
+!insertmacro MUI_LANGUAGE "PortugueseBR" # Set the Language of the installer
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
 #!uninstfinalize 'signtool --file "%1"'
@@ -102,9 +128,12 @@ Section
     !insertmacro wails.writeUninstaller
 SectionEnd
 
-Section "uninstall" 
+Section "uninstall"
     !insertmacro wails.setShellContext
 
+    # Pasta padrão do WebView2 no Wails; o Musicalizando usa outra (dentro da
+    # pasta de dados), então isto em geral não acha nada. Os dados do usuário
+    # ficam em %APPDATA%\musicalizando e NÃO são apagados na desinstalação.
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
     RMDir /r $INSTDIR
