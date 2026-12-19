@@ -33,7 +33,8 @@ test("Sobre mostra as novidades da versão instalada e as anteriores", async ({ 
   expect(atual, `a versão ${health.version} precisa estar no CHANGELOG.md`).toBeTruthy();
 
   await page.goto("/#/configuracoes");
-  await expect(page.getByText("Novidades")).toBeVisible();
+  // exact: a palavra também aparece dentro dos itens das novidades.
+  await expect(page.getByText("Novidades", { exact: true })).toBeVisible();
 
   // O primeiro item da versão instalada aparece sem precisar abrir nada.
   await expect(page.getByText(atual.changes[0], { exact: false })).toBeVisible();

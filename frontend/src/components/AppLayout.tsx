@@ -23,6 +23,7 @@ import { navScreens, settingsScreen } from "./navScreens";
 import { RepertoireDrawer } from "../features/workspace/RepertoireDrawer";
 import { SiteFrames } from "../features/workspace/SiteFrames";
 import { TabBar } from "../features/workspace/TabBar";
+import { UpdateBadge } from "./UpdateBadge";
 import { useWorkspace } from "../features/workspace/WorkspaceProvider";
 
 // As telas que aparecem no menu, na ordem escolhida pelo usuário, com
@@ -248,9 +249,12 @@ function ExpandedNav({ toggle }: { toggle: SidebarToggle }) {
         </Text>
       ) : (
         health.data && (
-          <Text size="xs" c="dimmed">
-            v{health.data.version}
-          </Text>
+          <Group gap={6}>
+            <Text size="xs" c="dimmed">
+              v{health.data.version}
+            </Text>
+            <UpdateBadge />
+          </Group>
         )
       )}
     </>
@@ -322,13 +326,16 @@ function CollapsedNav({ toggle }: { toggle: SidebarToggle }) {
         );
       })}
 
-      {health.isError && (
-        <Tooltip label="API offline" position="right">
-          <ThemeIcon variant="transparent" color="red" size={36} role="img" aria-label="API offline" mt="auto">
-            <IconPlugConnectedX size={20} />
-          </ThemeIcon>
-        </Tooltip>
-      )}
+      <Stack align="center" gap={6} mt="auto">
+        <UpdateBadge compact />
+        {health.isError && (
+          <Tooltip label="API offline" position="right">
+            <ThemeIcon variant="transparent" color="red" size={36} role="img" aria-label="API offline">
+              <IconPlugConnectedX size={20} />
+            </ThemeIcon>
+          </Tooltip>
+        )}
+      </Stack>
     </Stack>
   );
 }

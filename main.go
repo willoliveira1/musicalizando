@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +18,8 @@ import (
 	"musicalizando/internal/desktop"
 	"musicalizando/internal/logging"
 	"musicalizando/internal/server"
+	"musicalizando/internal/update"
+	"musicalizando/internal/version"
 	"musicalizando/internal/webview"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -26,6 +30,19 @@ import (
 var assets embed.FS
 
 func main() {
+	// Prova de que o .exe abre, usada pela atualização (Etapa 31) antes de
+	// trocar o instalado: responde e sai antes de tocar em banco, log ou janela.
+	if len(os.Args) == 2 && os.Args[1] == update.SelfTestFlag {
+		fmt.Println(update.SelfTestOutput(version.Version))
+		return
+	}
+
+	// Lido antes de tudo: uma atualização renomeia o .exe em execução.
+	exePath, err := os.Executable()
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	dataDir, err := appdir.DataDir()
 	if err != nil {
 		log.Fatal(err)
@@ -49,7 +66,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	desk := &wailsDesktop{}
+	// Sobras da atualização anterior. O processo antigo ainda pode estar
+	// fechando, por isso em segundo plano e com paciência.
+	go update.CleanupLeftovers(exePath, time.Minute)
+
+	desk := &wailsDesktop{exePath: exePath}
 
 	// Canal de depuração do WebView2, escutando só em 127.0.0.1: é por ele que
 	// a tela instala o remendo que faz os sites embutidos gravarem cookies
@@ -63,7 +84,20 @@ func main() {
 		}
 	}
 
-	srv, err := server.New(server.Deps{DB: sqlDB, DataDir: dataDir, Desktop: desk, DevToolsPort: devToolsPort})
+	srv, err := server.New(server.Deps{
+		DB:           sqlDB,
+		DataDir:      dataDir,
+		Desktop:      desk,
+		DevToolsPort: devToolsPort,
+		Update: update.Config{
+			// MUSICALIZANDO_UPDATE_URL troca o GitHub por um servidor local
+			// (validação automática no app real).
+			Source:   update.NewGitHubSource(os.Getenv("MUSICALIZANDO_UPDATE_URL"), "Musicalizando/"+version.Version),
+			ExePath:  exePath,
+			Current:  version.Version,
+			CanApply: !appdir.IsDev,
+		},
+	})
 	if err != nil {
 		slog.Error("falha ao montar o servidor", "error", err)
 		log.Fatal(err)

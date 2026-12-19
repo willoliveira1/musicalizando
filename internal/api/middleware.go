@@ -79,6 +79,7 @@ func MarkDirtyOnWrite(observer WriteObserver) func(http.Handler) http.Handler {
 func skipsDirty(path string) bool {
 	return strings.HasPrefix(path, "/api/backup") ||
 		strings.HasPrefix(path, "/api/desktop") ||
+		strings.HasPrefix(path, "/api/update") ||
 		path == "/api/ui-state" ||
 		path == logsPath ||
 		path == siteWindowsPath

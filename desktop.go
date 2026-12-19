@@ -19,6 +19,8 @@ type wailsDesktop struct {
 	// Janelas dos sites que proíbem ser embutidos (Etapa 14); nil até a
 	// janela principal existir.
 	sites *siteWindows
+	// exePath é o .exe que abriu, lido antes de qualquer atualização.
+	exePath string
 }
 
 func (d *wailsDesktop) ChooseDirectory(title string) (string, error) {
@@ -63,9 +65,15 @@ func (d *wailsDesktop) OpenURL(url string) error {
 }
 
 func (d *wailsDesktop) Restart() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
+	// O caminho lido na abertura: depois de uma atualização (Etapa 31) o .exe
+	// em execução foi renomeado para musicalizando-antigo.exe, e é o novo, no
+	// caminho original, que precisa abrir.
+	exe := d.exePath
+	if exe == "" {
+		var err error
+		if exe, err = os.Executable(); err != nil {
+			return err
+		}
 	}
 	if err := exec.Command(exe).Start(); err != nil {
 		return err

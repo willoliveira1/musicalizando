@@ -36,18 +36,30 @@ O instalador não é assinado digitalmente, então o Windows pode avisar antes d
 - **"O Windows protegeu o computador" (SmartScreen):** clique em **Mais informações → Executar assim mesmo**.
 - **Smart App Control** ligado pode bloquear o instalador sem dar opção. Nesse caso, use a [instalação por script](#pelo-script-sem-instalador).
 
-Para **atualizar**, rode o instalador da versão nova por cima: seus dados continuam onde estão.
-
 ### Pelo script (sem instalador)
 
-Para quem compila o app na própria máquina (veja [Desenvolvimento](#desenvolvimento)). Na raiz do projeto:
+Baixa o `musicalizando.exe` da última release, confere o hash e instala na mesma pasta que o instalador usa, com os mesmos atalhos. Não precisa compilar nada, e o Smart App Control não barra como barra o instalador. Na pasta do projeto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Release
+```
+
+Quem compila o app na própria máquina (veja [Desenvolvimento](#desenvolvimento)) instala o que acabou de compilar, sem o `-Release`:
 
 ```powershell
 wails3 build
 powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
 ```
 
-O script copia o `bin\musicalizando.exe` para a mesma pasta que o instalador usa e cria os mesmos atalhos. Para remover, use `scripts\desinstalar.ps1`.
+Para remover, use `scripts\desinstalar.ps1`.
+
+## Atualizar
+
+O próprio app avisa quando sai uma versão nova: aparece um selo "nova versão" ao lado da versão, na barra lateral. Em **Configurações → Sobre** ficam as novidades e o botão **Atualizar e reiniciar**; também dá para procurar na hora com **Verificar atualizações**.
+
+A atualização baixa só o que mudou: um patch de algumas centenas de KB em vez dos ~9 MB do app inteiro. Antes de trocar, o app confere que a versão nova abre; se o Windows bloquear, nada muda. Quando o patch não serve (uma versão foi pulada sem patch, ou a versão foi publicada como exceção), o app baixa o `.exe` inteiro sozinho.
+
+Se o app não abrir, `scripts\instalar.ps1 -Release` instala a última versão por cima. Em qualquer caso, seus dados continuam onde estão.
 
 ### Desinstalar
 
@@ -89,6 +101,19 @@ wails3 package
 ```
 
 Compila o app de produção e gera `bin\musicalizando-amd64-installer.exe`. A versão do instalador é lida do próprio `.exe`, que é a mesma de `internal/version/version.go`. O script do instalador fica em `build/windows/nsis/project.nsi`.
+
+### Publicar uma versão
+
+Depois do commit e do `git push`, na raiz do projeto (precisa do [GitHub CLI](https://cli.github.com/) autenticado):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\publicar.ps1
+```
+
+O script compila, baixa o `.exe` da release anterior e gera o patch entre os dois (`cmd/makepatch`, que confere o patch aplicando antes de publicar), escreve o manifesto `update-X.Y.Z.json` e cria a release `vX.Y.Z` com as novidades do `CHANGELOG.md`. Anexos: `musicalizando.exe`, o manifesto, o patch e, se o `makensis` existir, o instalador.
+
+- `-FullOnly` marca a versão como exceção: o app baixa o `.exe` inteiro em vez do patch.
+- `-Fallback` compila com `go build` em vez do `wails3`, para quando o Smart App Control barrar o `.exe` (sai sem instalador).
 
 ## Créditos
 

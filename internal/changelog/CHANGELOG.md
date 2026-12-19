@@ -7,6 +7,13 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.15.0 — 2026-12-19
+
+- O app avisa quando sai uma versão nova: aparece um selo "nova versão" ao lado da versão, na barra lateral.
+- Em Configurações → Sobre, o botão "Verificar atualizações" procura versões novas e mostra as novidades de cada uma antes de você decidir.
+- "Atualizar e reiniciar" baixa só o que mudou (algumas centenas de KB em vez do app inteiro), troca o aplicativo e abre a versão nova. Seus dados não são tocados.
+- Antes de trocar, o app confere que a versão nova abre; se o Windows bloquear, nada muda e a versão atual continua funcionando.
+
 ## 1.14.0 — 2026-12-15
 
 - O app agora se chama Musicalizando. O nome novo aparece na janela, na barra lateral, nos atalhos e na tela Sobre.

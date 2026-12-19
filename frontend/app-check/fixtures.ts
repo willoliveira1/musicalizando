@@ -6,10 +6,10 @@ import net from "node:net";
 import path from "node:path";
 
 // Rodar a partir de frontend/ (npm run test:app).
-const EXE = path.resolve("..", "bin", "musicalizando.exe");
+export const EXE = path.resolve("..", "bin", "musicalizando.exe");
 // Uma pasta por teste: os processos do WebView2 ainda seguram arquivos por um
 // instante depois que o app fecha, então as antigas são apagadas quando der.
-const ROOT_DIR = path.join(os.tmpdir(), "musicalizando-app-check");
+export const ROOT_DIR = path.join(os.tmpdir(), "musicalizando-app-check");
 // Uma porta por execução: a instância anterior pode demorar a soltar a dela.
 async function freePort(): Promise<number> {
   const server = net.createServer();
@@ -29,23 +29,45 @@ export type AppHandle = {
   restart: () => Promise<void>;
 };
 
-async function launch(dataDir: string): Promise<{ proc: ChildProcess; browser: Browser; page: Page }> {
+export type LaunchOptions = {
+  exe?: string; // outro .exe (a atualização roda uma cópia "instalada")
+  env?: Record<string, string>;
+};
+
+export async function launch(
+  dataDir: string,
+  opts: LaunchOptions = {},
+): Promise<{ proc: ChildProcess; browser: Browser; page: Page; port: number }> {
   const port = await freePort();
-  const proc = spawn(EXE, [], {
-    env: { ...process.env, MUSICALIZANDO_DATA_DIR: dataDir, MUSICALIZANDO_REMOTE_DEBUG_PORT: String(port) },
+  const proc = spawn(opts.exe ?? EXE, [], {
+    env: {
+      ...process.env,
+      ...opts.env,
+      MUSICALIZANDO_DATA_DIR: dataDir,
+      MUSICALIZANDO_REMOTE_DEBUG_PORT: String(port),
+    },
     stdio: "ignore",
   });
-  const deadline = Date.now() + 30_000;
+  try {
+    const { browser, page } = await connectApp(port);
+    return { proc, browser, page, port };
+  } catch (err) {
+    proc.kill();
+    throw err;
+  }
+}
+
+// Conecta na janela do app pela porta de depuração. Serve também para o app
+// que o próprio app abriu ao reiniciar (mesma porta, que vem do ambiente).
+export async function connectApp(port: number, timeoutMs = 30_000): Promise<{ browser: Browser; page: Page }> {
+  const deadline = Date.now() + timeoutMs;
   const wait = () => new Promise((r) => setTimeout(r, 300));
   let browser: Browser | undefined;
   while (!browser) {
     try {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     } catch (err) {
-      if (Date.now() > deadline) {
-        proc.kill();
-        throw err;
-      }
+      if (Date.now() > deadline) throw err;
       await wait();
     }
   }
@@ -54,17 +76,17 @@ async function launch(dataDir: string): Promise<{ proc: ChildProcess; browser: B
     const page = browser.contexts()[0]?.pages().find((p) => p.url().startsWith("http://wails.localhost"));
     if (page) {
       await page.getByRole("navigation").waitFor();
-      return { proc, browser, page };
+      return { browser, page };
     }
     if (Date.now() > deadline) {
-      await close(proc, browser);
-      throw new Error("A tela do app não abriu em 30 s");
+      await browser.close().catch(() => {});
+      throw new Error("A tela do app não abriu a tempo");
     }
     await wait();
   }
 }
 
-async function close(proc: ChildProcess, browser: Browser) {
+export async function close(proc: ChildProcess, browser: Browser) {
   await browser.close().catch(() => {});
   const exited = new Promise((r) => proc.once("exit", r));
   proc.kill();
@@ -72,7 +94,7 @@ async function close(proc: ChildProcess, browser: Browser) {
 }
 
 // Todo o log do app (Go e tela) desta pasta de dados.
-function readAppLog(dataDir: string): string {
+export function readAppLog(dataDir: string): string {
   const logsDir = path.join(dataDir, "logs");
   if (!fs.existsSync(logsDir)) return "";
   return fs

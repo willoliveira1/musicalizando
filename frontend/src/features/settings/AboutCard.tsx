@@ -1,10 +1,12 @@
-import { Accordion, Button, Card, Code, Group, List, Stack, Text, Title } from "@mantine/core";
+import { Accordion, Button, Card, Code, Group, Stack, Text, Title } from "@mantine/core";
 import { IconFolderOpen } from "@tabler/icons-react";
-import { useChangelog, type Release } from "../../api/changelog";
+import { useChangelog } from "../../api/changelog";
 import { useHealth } from "../../api/health";
 import { openDataDir } from "../../api/desktop";
 import { QueryState } from "../../components/QueryState";
 import { notifyError } from "../../components/notify";
+import { Mudancas } from "./Mudancas";
+import { UpdateSection } from "./UpdateSection";
 
 // O que mudou em cada versão, lido do CHANGELOG.md que o app traz embutido.
 function Novidades() {
@@ -51,21 +53,6 @@ function Novidades() {
   );
 }
 
-function Mudancas({ release, mostrarVersao }: { release: Release; mostrarVersao?: boolean }) {
-  return (
-    <Stack gap={4}>
-      <Text size="xs" c="dimmed">
-        {mostrarVersao ? `Versão ${release.version} — ${release.date}` : release.date}
-      </Text>
-      <List size="sm" spacing={2}>
-        {release.changes.map((mudanca) => (
-          <List.Item key={mudanca}>{mudanca}</List.Item>
-        ))}
-      </List>
-    </Stack>
-  );
-}
-
 export function AboutCard() {
   const health = useHealth();
 
@@ -100,6 +87,8 @@ export function AboutCard() {
             </Stack>
           )}
         </QueryState>
+
+        <UpdateSection />
 
         <Novidades />
       </Stack>

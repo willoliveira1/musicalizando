@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatKB } from "./format";
+import { formatDateTime, formatKB, formatSize } from "./format";
+
+describe("formatSize", () => {
+  it("usa KB inteiros abaixo de 1 MB", () => {
+    expect(formatSize(250 * 1024 + 300)).toBe("250 KB");
+    expect(formatSize(1023 * 1024)).toBe("1.023 KB");
+  });
+
+  it("nunca mostra 0 KB", () => {
+    expect(formatSize(10)).toBe("1 KB");
+  });
+
+  it("usa MB com uma casa a partir de 1 MB", () => {
+    expect(formatSize(1024 * 1024)).toBe("1,0 MB");
+    expect(formatSize(9.3 * 1024 * 1024)).toBe("9,3 MB");
+  });
+});
 
 describe("formatDateTime", () => {
   it("formata data e hora no fuso informado", () => {

@@ -19,6 +19,8 @@ import (
 	"musicalizando/internal/settings"
 	"musicalizando/internal/songs"
 	"musicalizando/internal/tabs"
+	"musicalizando/internal/update"
+	"musicalizando/internal/version"
 	"musicalizando/internal/webview"
 )
 
@@ -31,6 +33,9 @@ type Deps struct {
 	// DevToolsPort é a porta de depuração do WebView2; 0 = sem depuração
 	// (testes de interface), e aí a tela abre sem o remendo de cookies.
 	DevToolsPort int
+	// Update configura a atualização pelo GitHub (Etapa 31). Vazio = sem
+	// release nenhuma e sem troca do .exe, que é o que o testserver quer.
+	Update update.Config
 }
 
 type Server struct {
@@ -68,7 +73,14 @@ func New(d Deps) (*Server, error) {
 	webviewHandler := webview.NewHandler(webview.NewService(d.DevToolsPort))
 	changelogHandler := changelog.NewHandler()
 
-	handler := api.NewRouter(backupSvc, d.DataDir, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler, webviewHandler, changelogHandler)
+	if d.Update.Current == "" {
+		d.Update.Current = version.Version
+	}
+	updateSvc := update.NewService(d.Update)
+	updateSvc.StartupCheck(context.Background())
+	updateHandler := update.NewHandler(updateSvc, func() error { return d.Desktop.Restart() })
+
+	handler := api.NewRouter(backupSvc, d.DataDir, backupHandler, desktopHandler, songsHandler, linkInfoHandler, settingsHandler, clientLogHandler, chordsHandler, tabsHandler, webviewHandler, changelogHandler, updateHandler)
 
 	return &Server{Handler: handler, Backup: backupSvc}, nil
 }
