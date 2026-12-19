@@ -7,6 +7,10 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.15.1 — 2026-12-19
+
+- Versão de teste da atualização pelo app: nenhuma mudança no uso. Se você chegou aqui pelo "Atualizar e reiniciar", a atualização funcionou.
+
 ## 1.15.0 — 2026-12-19
 
 - O app avisa quando sai uma versão nova: aparece um selo "nova versão" ao lado da versão, na barra lateral.
