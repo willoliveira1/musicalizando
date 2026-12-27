@@ -37,6 +37,15 @@ func main() {
 		return
 	}
 
+	// Reiniciado pela atualização ou pela restauração de backup: espera o
+	// processo antigo fechar antes de abrir banco e janela. Com os dois ao
+	// mesmo tempo, o WebView2 do novo não cria a janela e o app some.
+	waitedPid, waitOK := 0, true
+	if pid, ok := update.ParseWait(os.Args[1:]); ok {
+		waitedPid = pid
+		waitOK = update.WaitForExit(pid, 30*time.Second)
+	}
+
 	// Lido antes de tudo: uma atualização renomeia o .exe em execução.
 	exePath, err := os.Executable()
 	if err != nil {
@@ -53,6 +62,15 @@ func main() {
 		log.Fatal(err)
 	}
 	_ = logger
+	if waitedPid != 0 {
+		slog.Info("reinício: processo anterior", "pid", waitedPid, "fechou", waitOK)
+	}
+
+	// Sobras da atualização anterior, removidas antes de abrir banco e janela.
+	// Enquanto o musicalizando-antigo.exe não sai, o processo antigo ainda está
+	// rodando: esperar aqui protege também quem foi reiniciado por uma versão
+	// que não passa o --esperar-processo (1.15.2 e anteriores).
+	update.CleanupLeftovers(exePath, 20*time.Second)
 
 	if applied, err := backup.ApplyPendingRestore(dataDir); err != nil {
 		slog.Error("falha ao aplicar restauração pendente", "error", err)
@@ -66,9 +84,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Sobras da atualização anterior. O processo antigo ainda pode estar
-	// fechando, por isso em segundo plano e com paciência.
-	go update.CleanupLeftovers(exePath, time.Minute)
 
 	desk := &wailsDesktop{exePath: exePath}
 

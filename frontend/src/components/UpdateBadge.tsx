@@ -5,6 +5,8 @@ import { useUpdateStatus } from "../api/update";
 import { settingsScreen } from "./navScreens";
 
 const LABEL = "Nova versão disponível";
+// Abre Configurações já rolada até "Atualizações", onde está o botão.
+const DESTINO = `${settingsScreen.path}?secao=atualizacoes`;
 
 // Aviso de versão nova junto da versão na barra lateral (Etapa 31): leva a
 // Configurações, onde fica o "Atualizar e reiniciar".
@@ -17,7 +19,7 @@ export function UpdateBadge({ compact }: { compact?: boolean }) {
   if (compact) {
     return (
       <Tooltip label={titulo} position="right">
-        <ActionIcon component={Link} to={settingsScreen.path} size={36} variant="light" color="blue" aria-label={LABEL}>
+        <ActionIcon component={Link} to={DESTINO} size={36} variant="light" color="blue" aria-label={LABEL}>
           <IconDownload size={20} />
         </ActionIcon>
       </Tooltip>
@@ -28,7 +30,7 @@ export function UpdateBadge({ compact }: { compact?: boolean }) {
     <Tooltip label={titulo}>
       <Badge
         component={Link}
-        to={settingsScreen.path}
+        to={DESTINO}
         size="xs"
         variant="light"
         color="blue"

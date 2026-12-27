@@ -1,10 +1,13 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"os/exec"
+	"time"
 
 	"musicalizando/internal/desktop"
+	"musicalizando/internal/update"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -75,9 +78,17 @@ func (d *wailsDesktop) Restart() error {
 			return err
 		}
 	}
-	if err := exec.Command(exe).Start(); err != nil {
+	// O novo espera este processo terminar antes de abrir (update.WaitFlag).
+	if err := exec.Command(exe, update.WaitArgs(os.Getpid())...).Start(); err != nil {
 		return err
 	}
+	// Se o fechamento normal travar, sai à força: o novo está esperando, e
+	// a tela ficaria parada em "Reiniciando…" (aconteceu na 1.15.0 → 1.15.2).
+	time.AfterFunc(15*time.Second, func() {
+		slog.Warn("reinício: o app não fechou em 15 s, saindo à força")
+		os.Exit(0)
+	})
+	slog.Info("reinício: fechando para o processo novo abrir")
 	d.app.Quit()
 	return nil
 }

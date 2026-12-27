@@ -7,6 +7,11 @@ Formato (o app depende dele): um cabeçalho `## <versão> — <data>` por versã
 abaixo, uma lista de itens começando com `- `. Sem negrito e sem subtítulos
 dentro dos itens, que apareceriam como `**` na tela.
 
+## 1.15.3 — 2026-12-27
+
+- "Atualizar e reiniciar" não fica mais parado em "Reiniciando…": a versão nova espera a antiga fechar antes de abrir. Se a antiga travar ao fechar, ela é encerrada depois de 15 segundos.
+- O selo "nova versão" da barra lateral abre as Configurações já na seção Atualizações, com o botão à vista.
+
 ## 1.15.2 — 2026-12-19
 
 - Clicar várias vezes seguidas em "Aumentar o zoom" (ou apertar Ctrl+= repetido) agora sobe um passo a cada clique. Antes, um clique dado enquanto o anterior ainda era gravado se perdia, e o zoom ficava um passo abaixo.

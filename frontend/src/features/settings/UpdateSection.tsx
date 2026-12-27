@@ -1,6 +1,7 @@
 import { Alert, Button, Group, Stack, Text } from "@mantine/core";
 import { IconDownload, IconRefresh } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
 import { useApplyUpdate, useCheckUpdate, useUpdateStatus } from "../../api/update";
 import { errorMessage } from "../../components/notify";
 import { formatSize } from "../../lib/format";
@@ -16,8 +17,18 @@ export function UpdateSection() {
 
   const data = status.data;
 
+  // O selo "nova versão" da barra lateral chega com ?secao=atualizacoes: a
+  // página abre já rolada até aqui.
+  const [params] = useSearchParams();
+  const alvo = params.get("secao") === "atualizacoes";
+  const { key } = useLocation(); // clicar no selo de novo, já em Configurações, rola de novo
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (alvo) ref.current?.scrollIntoView({ block: "start" });
+  }, [alvo, key]);
+
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" ref={ref} id="atualizacoes">
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Text size="sm" fw={500}>
           Atualizações

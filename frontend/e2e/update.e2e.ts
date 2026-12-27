@@ -36,6 +36,8 @@ test("versão nova: selo na barra lateral leva às novidades e ao botão", async
   await page.getByLabel("Nova versão disponível").click();
 
   await expect(page).toHaveURL(/#\/configuracoes/);
+  // Chega já rolado até Atualizações: o botão está à vista, sem rolar.
+  await expect(page.getByRole("button", { name: "Atualizar e reiniciar" })).toBeInViewport();
   await expect(page.getByText("Versão 1.17.0 disponível")).toBeVisible();
   await expect(page.getByText("Download de 250 KB, só com o que mudou.")).toBeVisible();
   // As novidades de todas as versões puladas.
@@ -107,7 +109,7 @@ test("Atualizar e reiniciar chama o backend e avisa que vai reiniciar", async ({
   ]);
   expect(req.method()).toBe("POST");
 
-  await expect(page.getByText("Reiniciando…")).toBeVisible();
+  await expect(page.getByText("Reiniciando…", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Atualizar e reiniciar" })).toBeDisabled();
 });
 

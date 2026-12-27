@@ -134,7 +134,9 @@ async function atualizarPeloApp(caso: string, esperaTexto: RegExp) {
   const installed = path.join(base, "install", "musicalizando.exe");
   const dataDir = path.join(base, "data");
   fs.mkdirSync(path.dirname(installed), { recursive: true });
-  fs.copyFileSync(EXE, installed);
+  // UPDATE_BASE_EXE: parte de outro .exe (ex.: uma versão publicada antiga, que
+  // reinicia sem o --esperar-processo) em vez do bin\\musicalizando.exe.
+  fs.copyFileSync(process.env.UPDATE_BASE_EXE ?? EXE, installed);
 
   const first = await launch(dataDir, { exe: installed, env: { MUSICALIZANDO_UPDATE_URL: serverURL } });
   let browser = first.browser;
@@ -149,7 +151,7 @@ async function atualizarPeloApp(caso: string, esperaTexto: RegExp) {
 
     const saiu = new Promise((r) => first.proc.once("exit", r));
     await page.getByRole("button", { name: "Atualizar e reiniciar" }).click();
-    await expect(page.getByText("Reiniciando…")).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("Reiniciando…", { exact: true })).toBeVisible({ timeout: 120_000 });
     await saiu;
     await browser.close().catch(() => {});
 
@@ -159,6 +161,9 @@ async function atualizarPeloApp(caso: string, esperaTexto: RegExp) {
     await again.page.evaluate(() => (location.hash = "#/configuracoes"));
     await expect(again.page.getByText(`Musicalizando, versão ${NEW_VERSION}`)).toBeVisible();
     await expect(again.page.getByText("Você está na versão mais recente.")).toBeVisible();
+    // O novo esperou o antigo fechar antes de abrir: pelo --esperar-processo
+    // ou, reiniciado por uma versão que não o passa, pela sobra do .exe antigo.
+    if (!process.env.UPDATE_BASE_EXE) expect(readAppLog(dataDir)).toMatch(/msg="reinício: processo anterior" .*pid=\d+ fechou=true/);
 
     expect(fs.readFileSync(installed).equals(fs.readFileSync(path.join(WORK, "release", "musicalizando.exe")))).toBe(
       true,

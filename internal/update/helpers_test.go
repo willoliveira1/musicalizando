@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"musicalizando/internal/update/delta"
 )
@@ -174,6 +175,12 @@ func installDir(t *testing.T, exe []byte) string {
 }
 
 func TestMain(m *testing.M) {
+	// Processo auxiliar do restart_test.go: o próprio binário de teste dorme e sai.
+	if d := os.Getenv("UPDATE_TEST_SLEEP"); d != "" {
+		dur, _ := time.ParseDuration(d)
+		time.Sleep(dur)
+		os.Exit(0)
+	}
 	code := m.Run()
 	if fakeExeDir != "" {
 		os.RemoveAll(fakeExeDir)
