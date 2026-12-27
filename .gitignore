@@ -1,6 +1,7 @@
 .task
 bin
 frontend/dist
+frontend/dist-e2e
 frontend/node_modules
 frontend/test-results/
 frontend/playwright-report/

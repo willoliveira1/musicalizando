@@ -8,14 +8,17 @@ export default defineConfig({
   // bateria levava ~10 min (Etapa 28).
   workers: 4,
   fullyParallel: true,
-  retries: 0,
+  // Gravar o trace de todo teste dobrava o tempo da bateria (Etapa 32). Agora
+  // o teste que falha roda de novo uma vez, gravando; se passar na segunda, o
+  // relatório o marca como "flaky" — instável, e tem de ser avisado.
+  retries: 1,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4011",
     channel: "msedge",
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
-    trace: "retain-on-failure",
+    trace: "on-first-retry",
   },
   webServer: [
     {
@@ -28,9 +31,11 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: "npx vite --mode e2e",
+      // O app compilado (Etapa 32): o build leva ~8 s, uma vez por bateria.
+      command: "npx vite build --mode e2e --logLevel warn && npx vite preview --mode e2e",
       url: "http://127.0.0.1:4011",
       env: { WAILS_VITE_PORT: "4011" },
+      timeout: 120_000,
       reuseExistingServer: false,
     },
   ],

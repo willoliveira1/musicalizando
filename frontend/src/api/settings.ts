@@ -56,9 +56,22 @@ export function useSiteZoom() {
 
 export function useUpdateSiteZoom() {
   const queryClient = useQueryClient();
+  const key = ["settings", "site-zoom"];
   return useMutation({
     mutationFn: (items: SiteZoomMap) => api.put<SiteZoomSettings>("/settings/site-zoom", { items }),
-    onSuccess: (data) => queryClient.setQueryData(["settings", "site-zoom"], data),
+    // O zoom novo vale na hora, sem esperar o servidor: o próximo clique (ou
+    // Ctrl+= repetido) parte dele. Esperando a resposta, dois cliques rápidos
+    // partiam os dois de 100% e o segundo se perdia.
+    onMutate: async (items) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const antes = queryClient.getQueryData<SiteZoomSettings>(key);
+      queryClient.setQueryData<SiteZoomSettings>(key, { items });
+      return { antes };
+    },
+    onError: (_err, _items, ctx) => {
+      if (ctx?.antes) queryClient.setQueryData(key, ctx.antes);
+    },
+    onSuccess: (data) => queryClient.setQueryData(key, data),
   });
 }
 

@@ -18,7 +18,17 @@ async function abrirAba(page: import("@playwright/test").Page, request: import("
   });
   expect(res.ok()).toBeTruthy();
   await page.goto("/");
-  await page.locator("table tbody tr").getByRole("button", { name: "Cifra Club" }).click();
+  // Espera a aba ficar gravada (o estado das abas sai 300 ms depois da
+  // mudança): um teste que recarrega a página logo depois perdia a aba.
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/ui-state") &&
+        r.request().method() === "PUT" &&
+        r.request().postDataJSON().tabs.length === 1,
+    ),
+    page.locator("table tbody tr").getByRole("button", { name: "Cifra Club" }).click(),
+  ]);
   // Esperar a aba ficar selecionada (a tela da aba no ar), senão um atalho
   // disparado em seguida chega antes da rota #/aba e não faz nada.
   await expect(page.getByRole("tab", { name: /Cifra Club/ })).toHaveAttribute("aria-selected", "true");
@@ -31,11 +41,14 @@ test("os botões mudam o zoom do site e a escolha fica guardada", async ({ page,
   await abrirAba(page, request);
   await expect(zoomDoRotulo(page)).toHaveText("100%");
 
-  const [req] = await Promise.all([
-    page.waitForRequest((r) => r.url().includes("/api/settings/site-zoom") && r.method() === "PUT"),
+  // A resposta, não só o pedido: o rótulo muda na hora (sem esperar o
+  // servidor), e recarregar antes de o servidor gravar perderia o zoom.
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/settings/site-zoom") && r.request().method() === "PUT"),
     page.getByRole("button", { name: "Aumentar o zoom" }).click(),
   ]);
-  expect(req.postDataJSON()).toEqual({ items: { "www.cifraclub.com.br": 1.1 } });
+  expect(res.request().postDataJSON()).toEqual({ items: { "www.cifraclub.com.br": 1.1 } });
+  expect(res.ok()).toBeTruthy();
   await expect(zoomDoRotulo(page)).toHaveText("110%");
 
   // O iframe do site recebe o zoom.

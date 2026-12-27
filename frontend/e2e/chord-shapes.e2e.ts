@@ -77,6 +77,11 @@ async function frets(request: APIRequestContext, root: string, suffix: string): 
 
 test("esconder uma forma do dicionário e mostrar de novo", async ({ page }) => {
   await page.goto("/#/acordes");
+  // count() não espera nada: contado antes de a lista chegar, dava um número
+  // errado e o teste falhava às vezes (3 em 5 na 1.14.0). Espera o primeiro
+  // cartão e o último diagrama, que vêm na mesma resposta.
+  await expect(cards(page).first()).toBeVisible();
+  await expect(cards(page).last().getByRole("img").first()).toBeVisible();
   const antes = await cards(page).count();
 
   await cards(page).first().getByRole("button", { name: "Opções do shape" }).click();
